@@ -3,12 +3,19 @@ package com.focusguard.app
 
 import android.app.Activity
 import android.os.Bundle
+import android.os.CountDownTimer
 import android.graphics.Color
 import android.view.Gravity
-import android.widget.LinearLayout
-import android.widget.TextView
+import android.widget.*
+import android.graphics.Typeface
 
 class MainActivity : Activity() {
+
+    private var timer: CountDownTimer? = null
+    private var remaining = 25 * 60 * 1000L
+    private var selectedMinutes = 25
+    private var running = false
+    private lateinit var display: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -16,24 +23,103 @@ class MainActivity : Activity() {
         val layout = LinearLayout(this)
         layout.orientation = LinearLayout.VERTICAL
         layout.gravity = Gravity.CENTER
+        layout.setPadding(30, 40, 30, 30)
         layout.setBackgroundColor(Color.rgb(18, 24, 38))
-        layout.setPadding(32, 32, 32, 32)
 
-        val title = TextView(this)
-        title.text = "FOCUSGUARD"
-        title.textSize = 30f
-        title.setTextColor(Color.WHITE)
-        title.gravity = Gravity.CENTER
+        fun text(value: String, size: Float): TextView {
+            return TextView(this).apply {
+                text = value
+                textSize = size
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                setPadding(8, 14, 8, 14)
+            }
+        }
 
-        val subtitle = TextView(this)
-        subtitle.text = "Your Focus, Your Future"
-        subtitle.textSize = 16f
-        subtitle.setTextColor(Color.LTGRAY)
-        subtitle.gravity = Gravity.CENTER
+        layout.addView(text("FOCUSGUARD", 28f))
+        layout.addView(text("YOUR FOCUS, YOUR FUTURE", 13f))
 
-        layout.addView(title)
-        layout.addView(subtitle)
+        display = text("25:00", 52f)
+        display.setTypeface(null, Typeface.BOLD)
+        layout.addView(display)
+
+        val choices = LinearLayout(this)
+        choices.gravity = Gravity.CENTER
+
+        listOf(25, 45, 60, 90).forEach { minutes ->
+            val button = Button(this)
+            button.text = "$minutes"
+            button.setOnClickListener {
+                if (!running) {
+                    selectedMinutes = minutes
+                    remaining = minutes * 60 * 1000L
+                    updateDisplay()
+                }
+            }
+            choices.addView(button)
+        }
+
+        layout.addView(text("PILIH DURASI (MENIT)", 15f))
+        layout.addView(choices)
+
+        val start = Button(this)
+        start.text = "MULAI"
+        start.setOnClickListener {
+            if (!running) startTimer()
+        }
+        layout.addView(start)
+
+        val pause = Button(this)
+        pause.text = "PAUSE"
+        pause.setOnClickListener {
+            timer?.cancel()
+            running = false
+        }
+        layout.addView(pause)
+
+        val reset = Button(this)
+        reset.text = "RESET"
+        reset.setOnClickListener {
+            timer?.cancel()
+            running = false
+            remaining = selectedMinutes * 60 * 1000L
+            updateDisplay()
+        }
+        layout.addView(reset)
 
         setContentView(layout)
+        updateDisplay()
+    }
+
+    private fun startTimer() {
+        running = true
+        timer = object : CountDownTimer(remaining, 1000) {
+            override fun onTick(millisUntilFinished: Long) {
+                remaining = millisUntilFinished
+                updateDisplay()
+            }
+
+            override fun onFinish() {
+                remaining = 0
+                running = false
+                updateDisplay()
+                Toast.makeText(
+                    this@MainActivity,
+                    "Sesi belajar selesai!",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }.start()
+    }
+
+    private fun updateDisplay() {
+        val minutes = remaining / 60000
+        val seconds = (remaining % 60000) / 1000
+        display.text = String.format("%02d:%02d", minutes, seconds)
+    }
+
+    override fun onDestroy() {
+        timer?.cancel()
+        super.onDestroy()
     }
 }
