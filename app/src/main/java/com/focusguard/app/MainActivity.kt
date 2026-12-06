@@ -108,29 +108,30 @@ private var faceAbsent = false
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    super.onCreate(savedInstanceState)
 
-        loadAllowedApps()
+    loadAllowedApps()
 
-        themeIndex = prefs.getInt(
-            "theme_index",
-            0
-        ).coerceIn(0, 4)
+    themeIndex = prefs.getInt(
+        "theme_index",
+        0
+    ).coerceIn(0, 4)
 
-        restoreTimer()
+    restoreTimer()
 
-        buildLayout()
-        showPage(0)
+    buildLayout()
+    showPage(0)
+
+    if (android.os.Build.VERSION.SDK_INT >= 23 &&
+        checkSelfPermission(android.Manifest.permission.CAMERA) !=
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+    ) {
+        requestPermissions(
+            arrayOf(android.Manifest.permission.CAMERA),
+            200
+        )
     }
-   if (android.os.Build.VERSION.SDK_INT >= 23 &&
-    checkSelfPermission(android.Manifest.permission.CAMERA) !=
-    android.content.pm.PackageManager.PERMISSION_GRANTED
-) {
-    requestPermissions(
-        arrayOf(android.Manifest.permission.CAMERA),
-        200
-    )
-} 
+}
 
     // =====================================
     // INTERFACE
