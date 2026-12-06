@@ -5,10 +5,12 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.usage.UsageStatsManager
 import android.app.usage.UsageEvents
+import android.content.Intent
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.graphics.Color
 import android.view.Gravity
 import android.widget.*
@@ -16,6 +18,7 @@ import android.widget.*
 class MainActivity : Activity() {
 
     private val handler = Handler(Looper.getMainLooper())
+
     private var activityPaused = false
     private var interruptionHandled = false
 
@@ -24,6 +27,7 @@ class MainActivity : Activity() {
     private var selectedMinutes = 25
     private var running = false
     private var interruptions = 0
+    private var endTime = 0L
 
     private var allowedApps: MutableSet<String> = mutableSetOf()
 
@@ -43,6 +47,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         loadAllowedApps()
+        restoreTimer()
 
         val layout = LinearLayout(this)
         layout.orientation = LinearLayout.VERTICAL
@@ -79,6 +84,7 @@ class MainActivity : Activity() {
                 if (!running) {
                     selectedMinutes = minutes
                     remaining = minutes * 60 * 1000L
+                    saveTimer()
                     updateDisplay()
                 }
             }
@@ -101,32 +107,28 @@ class MainActivity : Activity() {
         val start = Button(this)
         start.text = "MULAI"
         start.setOnClickListener {
-            if (!running && remaining > 0) startTimer()
+            if (!running && remaining > 0) {
+                startTimer()
+            }
         }
         layout.addView(start)
 
         val pause = Button(this)
         pause.text = "PAUSE"
         pause.setOnClickListener {
-            timer?.cancel()
-            running = false
+            pauseTimer()
         }
         layout.addView(pause)
 
         val reset = Button(this)
         reset.text = "RESET"
         reset.setOnClickListener {
-            timer?.cancel()
-            running = false
-            remaining = selectedMinutes * 60 * 1000L
-            interruptions = 0
-            interruptionHandled = false
-            updateDisplay()
-            updateInterruptions()
+            resetTimer()
         }
         layout.addView(reset)
 
         setContentView(layout)
+
         updateDisplay()
         updateInterruptions()
     }
@@ -142,17 +144,21 @@ class MainActivity : Activity() {
                 ?: emptySet()
         ).toMutableSet()
 
-        // Aplikasi navigasi dan sistem Samsung
         allowedApps.add("com.sec.android.app.launcher")
         allowedApps.add("com.android.systemui")
-
-        // WhatsApp dan pemilih dokumen
         allowedApps.add("com.whatsapp")
         allowedApps.add("com.whatsapp.w4b")
         allowedApps.add("com.google.android.documentsui")
         allowedApps.add("com.android.documentsui")
 
-        prefs.edit()
+        saveAllowedApps()
+    }
+
+    private fun saveAllowedApps() {
+        getSharedPreferences(
+            "focusguard_settings",
+            MODE_PRIVATE
+        ).edit()
             .putStringSet("allowed_apps", allowedApps)
             .apply()
     }
@@ -192,18 +198,12 @@ class MainActivity : Activity() {
             .setPositiveButton("SIMPAN") { _, _ ->
                 allowedApps = selected
 
-                // Pastikan aplikasi sistem tetap diizinkan
                 allowedApps.add("com.sec.android.app.launcher")
                 allowedApps.add("com.android.systemui")
                 allowedApps.add("com.whatsapp")
                 allowedApps.add("com.whatsapp.w4b")
 
-                getSharedPreferences(
-                    "focusguard_settings",
-                    MODE_PRIVATE
-                ).edit()
-                    .putStringSet("allowed_apps", allowedApps)
-                    .apply()
+                saveAllowedApps()
 
                 Toast.makeText(
                     this,
@@ -215,18 +215,94 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun saveTimer() {
+        getSharedPreferences(
+            "focusguard_settings",
+            MODE_PRIVATE
+        ).edit()
+            .putLong("service_remaining", remaining)
+            .putBoolean("service_running", running)
+            .putLong("service_end_time", if (running) endTime else 0L)
+            .putInt("interruptions", interruptions)
+            .putInt("selected_minutes", selectedMinutes)
+            .apply()
+    }
+
+    private fun restoreTimer() {
+        val prefs = getSharedPreferences(
+            "focusguard_settings",
+            MODE_PRIVATE
+        )
+
+        selectedMinutes = prefs.getInt("selected_minutes", 25)
+        interruptions = prefs.getInt("interruptions", 0)
+
+        val wasRunning = prefs.getBoolean("service_running", false)
+        endTime = prefs.getLong("service_end_time", 0L)
+
+        remaining = if (wasRunning && endTime > 0L) {
+            (endTime - SystemClock.elapsedRealtime()).coerceAtLeast(0)
+        } else {
+            prefs.getLong(
+                "service_remaining",
+                selectedMinutes * 60 * 1000L
+            )
+        }
+
+        running = false
+
+        if (wasRunning && remaining > 0) {
+            startTimer()
+        } else if (wasRunning && remaining == 0L) {
+            remaining = 0
+            saveTimer()
+        }
+    }
+
     private fun startTimer() {
         running = true
+        endTime = SystemClock.elapsedRealtime() + remaining
+
+        val serviceIntent = Intent(
+            this,
+            FocusTimerService::class.java
+        ).apply {
+            action = FocusTimerService.ACTION_START
+            putExtra(
+                FocusTimerService.EXTRA_DURATION,
+                remaining
+            )
+        }
+
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                startForegroundService(serviceIntent)
+            } else {
+                startService(serviceIntent)
+            }
+        } catch (e: Exception) {
+            running = false
+            Toast.makeText(
+                this,
+                "Gagal menjalankan timer latar belakang: ${e.message}",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        timer?.cancel()
 
         timer = object : CountDownTimer(remaining, 1000) {
             override fun onTick(millisUntilFinished: Long) {
                 remaining = millisUntilFinished
+                saveTimer()
                 updateDisplay()
             }
 
             override fun onFinish() {
                 remaining = 0
                 running = false
+                saveTimer()
                 updateDisplay()
 
                 Toast.makeText(
@@ -236,6 +312,40 @@ class MainActivity : Activity() {
                 ).show()
             }
         }.start()
+    }
+
+    private fun pauseTimer() {
+        if (!running) return
+
+        remaining = (endTime -
+            SystemClock.elapsedRealtime()).coerceAtLeast(0)
+
+        timer?.cancel()
+        running = false
+
+        val intent = Intent(this, FocusTimerService::class.java)
+        intent.action = FocusTimerService.ACTION_PAUSE
+        startService(intent)
+
+        saveTimer()
+        updateDisplay()
+    }
+
+    private fun resetTimer() {
+        timer?.cancel()
+        running = false
+        remaining = selectedMinutes * 60 * 1000L
+        interruptions = 0
+        interruptionHandled = false
+        endTime = 0L
+
+        val intent = Intent(this, FocusTimerService::class.java)
+        intent.action = FocusTimerService.ACTION_RESET
+        startService(intent)
+
+        saveTimer()
+        updateDisplay()
+        updateInterruptions()
     }
 
     override fun onPause() {
@@ -252,6 +362,19 @@ class MainActivity : Activity() {
         activityPaused = false
         handler.removeCallbacks(monitorRunnable)
         interruptionHandled = false
+
+        if (running) {
+            remaining = (endTime -
+                SystemClock.elapsedRealtime()).coerceAtLeast(0)
+
+            if (remaining == 0L) {
+                running = false
+                timer?.cancel()
+                saveTimer()
+            }
+        }
+
+        updateDisplay()
     }
 
     private fun checkFocusStatus() {
@@ -293,10 +416,10 @@ class MainActivity : Activity() {
             }
         }
 
-        // Hanya periksa perpindahan aplikasi yang baru terjadi.
         val recentEvent = latestTime >= end - 5000
 
         if (
+            running &&
             recentEvent &&
             latestIsForeground &&
             latestPackage != null &&
@@ -308,27 +431,38 @@ class MainActivity : Activity() {
     }
 
     private fun pauseForInterruption() {
-        if (running) {
-            timer?.cancel()
-            running = false
+        if (!running) return
 
-            if (!interruptionHandled) {
-                interruptions++
-                updateInterruptions()
-                interruptionHandled = true
+        remaining = (endTime -
+            SystemClock.elapsedRealtime()).coerceAtLeast(0)
 
-                Toast.makeText(
-                    this,
-                    "Fokus terjeda!",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
+        timer?.cancel()
+        running = false
+
+        val intent = Intent(this, FocusTimerService::class.java)
+        intent.action = FocusTimerService.ACTION_PAUSE
+        startService(intent)
+
+        if (!interruptionHandled) {
+            interruptions++
+            updateInterruptions()
+            interruptionHandled = true
+
+            Toast.makeText(
+                this,
+                "Fokus terjeda!",
+                Toast.LENGTH_SHORT
+            ).show()
         }
+
+        saveTimer()
+        updateDisplay()
     }
 
     private fun updateDisplay() {
         val minutes = remaining / 60000
         val seconds = (remaining % 60000) / 1000
+
         display.text = String.format("%02d:%02d", minutes, seconds)
     }
 
