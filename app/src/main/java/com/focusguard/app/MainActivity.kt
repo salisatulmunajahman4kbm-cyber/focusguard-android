@@ -7,6 +7,11 @@ import android.os.CountDownTimer
 import android.graphics.Color
 import android.view.Gravity
 import android.widget.*
+import android.app.usage.UsageStatsManager
+import android.app.usage.UsageEvents
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
 
 class MainActivity : Activity() {
 
