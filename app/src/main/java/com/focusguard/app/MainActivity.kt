@@ -14,8 +14,10 @@ import android.os.Looper
 import android.os.PowerManager
 
 class MainActivity : Activity() {
-private val handler = Handler(Looper.getMainLooper())
-private var interruptionHandled = false
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var interruptionHandled = false
+
     private var timer: CountDownTimer? = null
     private var remaining = 25 * 60 * 1000L
     private var selectedMinutes = 25
@@ -58,6 +60,7 @@ private var interruptionHandled = false
         listOf(25, 45, 60, 90).forEach { minutes ->
             val button = Button(this)
             button.text = "$minutes"
+
             button.setOnClickListener {
                 if (!running) {
                     selectedMinutes = minutes
@@ -65,6 +68,7 @@ private var interruptionHandled = false
                     updateDisplay()
                 }
             }
+
             choices.addView(button)
         }
 
@@ -76,7 +80,9 @@ private var interruptionHandled = false
         val start = Button(this)
         start.text = "MULAI"
         start.setOnClickListener {
-            if (!running && remaining > 0) startTimer()
+            if (!running && remaining > 0) {
+                startTimer()
+            }
         }
         layout.addView(start)
 
@@ -95,12 +101,14 @@ private var interruptionHandled = false
             running = false
             remaining = selectedMinutes * 60 * 1000L
             interruptions = 0
+            interruptionHandled = false
             updateDisplay()
             updateInterruptions()
         }
         layout.addView(reset)
 
         setContentView(layout)
+
         updateDisplay()
         updateInterruptions()
     }
@@ -109,6 +117,7 @@ private var interruptionHandled = false
         running = true
 
         timer = object : CountDownTimer(remaining, 1000) {
+
             override fun onTick(millisUntilFinished: Long) {
                 remaining = millisUntilFinished
                 updateDisplay()
@@ -129,19 +138,69 @@ private var interruptionHandled = false
     }
 
     override fun onPause() {
-    super.onPause()
+        super.onPause()
 
-    handler.postDelayed({
-        checkFocusStatus()
-    }, 1200)
-}
+        handler.postDelayed({
+            checkFocusStatus()
+        }, 1200)
+    }
 
-override fun onResume() {
-    super.onResume()
+    override fun onResume() {
+        super.onResume()
 
-    handler.removeCallbacksAndMessages(null)
-    interruptionHandled = false
-}
+        handler.removeCallbacksAndMessages(null)
+        interruptionHandled = false
+    }
+
+    private fun checkFocusStatus() {
+        val power = getSystemService(POWER_SERVICE) as PowerManager
+
+        if (!power.isInteractive) {
+            pauseForInterruption()
+            return
+        }
+
+        val usage = getSystemService(USAGE_STATS_SERVICE)
+                as UsageStatsManager
+
+        val end = System.currentTimeMillis()
+        val events = usage.queryEvents(end - 10000, end)
+
+        val event = UsageEvents.Event()
+        var latestPackage: String? = null
+
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+
+            if (event.eventType ==
+                UsageEvents.Event.MOVE_TO_FOREGROUND) {
+                latestPackage = event.packageName
+            }
+        }
+
+        if (latestPackage != null &&
+            latestPackage != packageName) {
+            pauseForInterruption()
+        }
+    }
+
+    private fun pauseForInterruption() {
+        if (running) {
+            timer?.cancel()
+            running = false
+
+            if (!interruptionHandled) {
+                interruptions++
+                updateInterruptions()
+                interruptionHandled = true
+
+                Toast.makeText(
+                    this,
+                    "Fokus terjeda!",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
     }
 
     private fun updateDisplay() {
@@ -155,51 +214,8 @@ override fun onResume() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
         timer?.cancel()
         super.onDestroy()
     }
-    private fun checkFocusStatus() {
-    val power = getSystemService(POWER_SERVICE) as PowerManager
-
-    if (!power.isInteractive) {
-        pauseForInterruption()
-        return
-    }
-
-    val usage = getSystemService(USAGE_STATS_SERVICE)
-            as UsageStatsManager
-
-    val end = System.currentTimeMillis()
-    val events = usage.queryEvents(end - 10000, end)
-
-    val event = UsageEvents.Event()
-    var latestPackage: String? = null
-
-    while (events.hasNextEvent()) {
-        events.getNextEvent(event)
-
-        if (event.eventType ==
-            UsageEvents.Event.MOVE_TO_FOREGROUND) {
-            latestPackage = event.packageName
-        }
-    }
-
-    if (latestPackage != null &&
-        latestPackage != packageName) {
-        pauseForInterruption()
-    }
-}
-
-private fun pauseForInterruption() {
-    if (running) {
-        timer?.cancel()
-        running = false
-
-        if (!interruptionHandled) {
-            interruptions++
-            updateInterruptions()
-            interruptionHandled = true
-        }
-    }
-}
 }
