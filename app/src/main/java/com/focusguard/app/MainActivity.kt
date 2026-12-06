@@ -124,9 +124,7 @@ class MainActivity : Activity() {
             background = GradientDrawable().apply {
                 setColor(
                     if (themeIndex == 4)
-                        0xFFFFFFFF.toInt()
-                    else 0x332FFFFFF
-                )
+                        setColor(if (themeIndex == 4) 0xFFFFFFFF.toInt() else 0x332FFFFFF)
                 cornerRadius = 28f
                 setStroke(
                     1,
