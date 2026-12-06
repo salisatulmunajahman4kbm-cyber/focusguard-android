@@ -207,7 +207,7 @@ private fun card(): LinearLayout {
 val backgroundIds = intArrayOf(
     R.drawable.quality_restoration_20261206125450732, // Sunset
     R.drawable.quality_restoration_20261206130111118, // Forest
-    R.drawable.Ocean, // Ocean
+    R.drawable.ocean, // Ocean
     R.drawable.quality_restoration_20261206125906560, // Space
     R.drawable.quality_restoration_20261206130050095  // Nature
 )
