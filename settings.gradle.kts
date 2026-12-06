@@ -17,4 +17,3 @@ dependencyResolutionManagement {
 
 rootProject.name = "FocusGuard"
 include(":app")
-android.useAndroidX=true
