@@ -7,7 +7,6 @@ import android.os.CountDownTimer
 import android.graphics.Color
 import android.view.Gravity
 import android.widget.*
-import android.graphics.Typeface
 
 class MainActivity : Activity() {
 
@@ -15,7 +14,10 @@ class MainActivity : Activity() {
     private var remaining = 25 * 60 * 1000L
     private var selectedMinutes = 25
     private var running = false
+    private var interruptions = 0
+
     private lateinit var display: TextView
+    private lateinit var interruptionText: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -26,7 +28,7 @@ class MainActivity : Activity() {
         layout.setPadding(30, 40, 30, 30)
         layout.setBackgroundColor(Color.rgb(18, 24, 38))
 
-        fun text(value: String, size: Float): TextView {
+        fun makeText(value: String, size: Float): TextView {
             return TextView(this).apply {
                 text = value
                 textSize = size
@@ -36,12 +38,13 @@ class MainActivity : Activity() {
             }
         }
 
-        layout.addView(text("FOCUSGUARD", 28f))
-        layout.addView(text("YOUR FOCUS, YOUR FUTURE", 13f))
+        layout.addView(makeText("FOCUSGUARD", 28f))
+        layout.addView(makeText("YOUR FOCUS, YOUR FUTURE", 13f))
 
-        display = text("25:00", 52f)
-        display.setTypeface(null, Typeface.BOLD)
+        display = makeText("25:00", 52f)
         layout.addView(display)
+
+        layout.addView(makeText("PILIH DURASI (MENIT)", 15f))
 
         val choices = LinearLayout(this)
         choices.gravity = Gravity.CENTER
@@ -59,13 +62,15 @@ class MainActivity : Activity() {
             choices.addView(button)
         }
 
-        layout.addView(text("PILIH DURASI (MENIT)", 15f))
         layout.addView(choices)
+
+        interruptionText = makeText("Interupsi: 0", 17f)
+        layout.addView(interruptionText)
 
         val start = Button(this)
         start.text = "MULAI"
         start.setOnClickListener {
-            if (!running) startTimer()
+            if (!running && remaining > 0) startTimer()
         }
         layout.addView(start)
 
@@ -83,16 +88,20 @@ class MainActivity : Activity() {
             timer?.cancel()
             running = false
             remaining = selectedMinutes * 60 * 1000L
+            interruptions = 0
             updateDisplay()
+            updateInterruptions()
         }
         layout.addView(reset)
 
         setContentView(layout)
         updateDisplay()
+        updateInterruptions()
     }
 
     private fun startTimer() {
         running = true
+
         timer = object : CountDownTimer(remaining, 1000) {
             override fun onTick(millisUntilFinished: Long) {
                 remaining = millisUntilFinished
@@ -103,6 +112,7 @@ class MainActivity : Activity() {
                 remaining = 0
                 running = false
                 updateDisplay()
+
                 Toast.makeText(
                     this@MainActivity,
                     "Sesi belajar selesai!",
@@ -112,10 +122,30 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    override fun onPause() {
+        super.onPause()
+
+        if (running) {
+            timer?.cancel()
+            running = false
+            interruptions++
+            updateInterruptions()
+            Toast.makeText(
+                this,
+                "Fokus terjeda!",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
     private fun updateDisplay() {
         val minutes = remaining / 60000
         val seconds = (remaining % 60000) / 1000
         display.text = String.format("%02d:%02d", minutes, seconds)
+    }
+
+    private fun updateInterruptions() {
+        interruptionText.text = "Interupsi: $interruptions"
     }
 
     override fun onDestroy() {
