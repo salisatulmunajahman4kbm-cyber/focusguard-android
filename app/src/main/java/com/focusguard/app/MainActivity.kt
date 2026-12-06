@@ -1,7 +1,7 @@
 
 package com.focusguard.app
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
 import android.app.AlertDialog
 import android.app.usage.UsageStatsManager
 import android.app.usage.UsageEvents
@@ -22,8 +22,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class MainActivity : Activity() {
-
+class MainActivity : ComponentActivity() {
     private val handler = Handler(Looper.getMainLooper())
 
     private var activityPaused = false
