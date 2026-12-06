@@ -27,6 +27,7 @@ class PresenceDetection(
     private var lastFaceTime = System.currentTimeMillis()
     private var facePresent = false
     private var monitoring = false
+    private var absenceReported = false
 
     private val detector = FaceDetection.getClient(
         FaceDetectorOptions.Builder()
@@ -99,7 +100,8 @@ class PresenceDetection(
         detector.process(image)
             .addOnSuccessListener { faces ->
                 if (faces.isNotEmpty()) {
-                    lastFaceTime = System.currentTimeMillis()
+    lastFaceTime = System.currentTimeMillis()
+    absenceReported = false
 
                     if (!facePresent) {
                         facePresent = true
@@ -113,18 +115,19 @@ class PresenceDetection(
     }
 
     private fun checkAbsence() {
-        if (!monitoring) return
+    if (!monitoring) return
 
-        val absentFor =
-            System.currentTimeMillis() - lastFaceTime
+    val absentFor =
+        System.currentTimeMillis() - lastFaceTime
 
-        if (absentFor >= 30_000 && facePresent) {
-            facePresent = false
-            onPresenceChanged(false)
-        }
-
-        handler.postDelayed({ checkAbsence() }, 1000)
+    if (absentFor >= 30_000 && !absenceReported) {
+        absenceReported = true
+        facePresent = false
+        onPresenceChanged(false)
     }
+
+    handler.postDelayed({ checkAbsence() }, 1000)
+}
 
     fun stop() {
         monitoring = false
