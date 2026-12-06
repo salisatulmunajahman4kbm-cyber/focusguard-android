@@ -64,20 +64,20 @@ class FocusTimerService : Service() {
         when (intent?.action) {
 
             ACTION_START -> {
-                val duration = intent.getLongExtra(
-                    EXTRA_DURATION, 25 * 60 * 1000L
-                )
+    val duration = intent.getLongExtra(
+        EXTRA_DURATION, 25 * 60 * 1000L
+    )
 
-                endTime = SystemClock.elapsedRealtime() + duration
-                running = true
+    endTime = SystemClock.elapsedRealtime() + duration
+    running = true
+    saveState(duration, true)
 
-                saveState(duration, true)
+    val notification = buildNotification(duration, true)
+    startForegroundCompat(notification)
 
-                showNotification(duration, true)
-
-                handler.removeCallbacks(updateTask)
-                handler.post(updateTask)
-            }
+    handler.removeCallbacks(updateTask)
+    handler.post(updateTask)
+}
 
             ACTION_PAUSE -> {
                 val remaining = (endTime -
@@ -136,50 +136,55 @@ class FocusTimerService : Service() {
         }
     }
 
-    private fun showNotification(
-        remaining: Long,
-        active: Boolean
-    ) {
-        val minutes = remaining / 60000
-        val seconds = (remaining % 60000) / 1000
+    private fun buildNotification(
+    remaining: Long,
+    active: Boolean
+): Notification {
+    val minutes = remaining / 60000
+    val seconds = (remaining % 60000) / 1000
 
-        val openApp = Intent(this, MainActivity::class.java)
+    val openApp = Intent(this, MainActivity::class.java)
 
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            0,
-            openApp,
-            PendingIntent.FLAG_UPDATE_CURRENT or
-                PendingIntent.FLAG_IMMUTABLE
-        )
+    val pendingIntent = PendingIntent.getActivity(
+        this,
+        0,
+        openApp,
+        PendingIntent.FLAG_UPDATE_CURRENT or
+            PendingIntent.FLAG_IMMUTABLE
+    )
 
-        val builder = if (Build.VERSION.SDK_INT >= 26) {
-            Notification.Builder(this, CHANNEL_ID)
-        } else {
-            Notification.Builder(this)
-        }
-
-        val notification = builder
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("FOCUSGUARD")
-            .setContentText(
-                if (active) {
-                    "Waktu tersisa: %02d:%02d".format(minutes, seconds)
-                } else {
-                    "Sesi belajar selesai!"
-                }
-            )
-            .setContentIntent(pendingIntent)
-            .setOngoing(active)
-            .setOnlyAlertOnce(true)
-            .build()
-
-        val manager = getSystemService(
-            NotificationManager::class.java
-        )
-
-        manager.notify(NOTIFICATION_ID, notification)
+    val builder = if (Build.VERSION.SDK_INT >= 26) {
+        Notification.Builder(this, CHANNEL_ID)
+    } else {
+        Notification.Builder(this)
     }
+
+    return builder
+        .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+        .setContentTitle("FOCUSGUARD")
+        .setContentText(
+            if (active) {
+                "Waktu tersisa: %02d:%02d".format(minutes, seconds)
+            } else {
+                "Sesi belajar selesai!"
+            }
+        )
+        .setContentIntent(pendingIntent)
+        .setOngoing(active)
+        .setOnlyAlertOnce(true)
+        .build()
+}
+
+private fun showNotification(
+    remaining: Long,
+    active: Boolean
+) {
+    val notification = buildNotification(remaining, active)
+    val manager =
+        getSystemService(NotificationManager::class.java)
+
+    manager.notify(NOTIFICATION_ID, notification)
+}
 
     private fun startForegroundCompat(notification: Notification) {
         if (Build.VERSION.SDK_INT >= 34) {
