@@ -482,9 +482,11 @@ presenceCard.addView(
     }
 )
 
-content.addView(presenceCard)     updateDisplay()
-        updateInterruptions()
-    }
+content.addView(presenceCard)
+
+updateDisplay()
+updateInterruptions()
+}
 
     // =====================================
     // APP CONTROL
