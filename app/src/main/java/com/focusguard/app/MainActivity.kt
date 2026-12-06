@@ -74,8 +74,7 @@ class MainActivity : Activity() {
                 checkFocusStatus()
                 handler.postDelayed(this, 1000)
             }
-        }
-    }
+    
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -114,7 +113,7 @@ class MainActivity : Activity() {
             if (bold) setTypeface(null, Typeface.BOLD)
             setPadding(5, 10, 5, 10)
         }
-    }
+    
 
     
 private fun card(): LinearLayout {
