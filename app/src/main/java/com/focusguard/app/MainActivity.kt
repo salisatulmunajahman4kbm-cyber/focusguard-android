@@ -203,14 +203,33 @@ private fun card(): LinearLayout {
         }
     }
 
-    private fun showPage(page: Int) {
-        currentPage = page
-        root.removeAllViews()
+    
+val backgroundIds = intArrayOf(
+    R.drawable.quality_restoration_20261206125450732, // Sunset
+    R.drawable.quality_restoration_20261206130111118, // Forest
+    R.drawable.Ocean, // Ocean
+    R.drawable.quality_restoration_20261206125906560, // Space
+    R.drawable.quality_restoration_20261206130050095  // Nature
+)
 
-        root.background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            themeColors[themeIndex]
-        )
+val backgroundImage = resources.getDrawable(
+    backgroundIds[themeIndex],
+    theme
+)
+
+val darkOverlay = android.graphics.drawable.ColorDrawable(
+    Color.argb(105, 0, 0, 0)
+)
+
+val backgroundLayers = android.graphics.drawable.LayerDrawable(
+    arrayOf(backgroundImage, darkOverlay)
+)
+
+backgroundLayers.setLayerGravity(0, Gravity.FILL)
+backgroundLayers.setLayerGravity(1, Gravity.FILL)
+
+root.background = backgroundLayers
+
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
