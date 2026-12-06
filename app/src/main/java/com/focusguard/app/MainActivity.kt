@@ -14,7 +14,8 @@ import android.os.Looper
 import android.os.PowerManager
 
 class MainActivity : Activity() {
-
+private val handler = Handler(Looper.getMainLooper())
+private var interruptionHandled = false
     private var timer: CountDownTimer? = null
     private var remaining = 25 * 60 * 1000L
     private var selectedMinutes = 25
@@ -128,19 +129,19 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
-        super.onPause()
+    super.onPause()
 
-        if (running) {
-            timer?.cancel()
-            running = false
-            interruptions++
-            updateInterruptions()
-            Toast.makeText(
-                this,
-                "Fokus terjeda!",
-                Toast.LENGTH_SHORT
-            ).show()
-        }
+    handler.postDelayed({
+        checkFocusStatus()
+    }, 1200)
+}
+
+override fun onResume() {
+    super.onResume()
+
+    handler.removeCallbacksAndMessages(null)
+    interruptionHandled = false
+}
     }
 
     private fun updateDisplay() {
@@ -157,4 +158,48 @@ class MainActivity : Activity() {
         timer?.cancel()
         super.onDestroy()
     }
+    private fun checkFocusStatus() {
+    val power = getSystemService(POWER_SERVICE) as PowerManager
+
+    if (!power.isInteractive) {
+        pauseForInterruption()
+        return
+    }
+
+    val usage = getSystemService(USAGE_STATS_SERVICE)
+            as UsageStatsManager
+
+    val end = System.currentTimeMillis()
+    val events = usage.queryEvents(end - 10000, end)
+
+    val event = UsageEvents.Event()
+    var latestPackage: String? = null
+
+    while (events.hasNextEvent()) {
+        events.getNextEvent(event)
+
+        if (event.eventType ==
+            UsageEvents.Event.MOVE_TO_FOREGROUND) {
+            latestPackage = event.packageName
+        }
+    }
+
+    if (latestPackage != null &&
+        latestPackage != packageName) {
+        pauseForInterruption()
+    }
+}
+
+private fun pauseForInterruption() {
+    if (running) {
+        timer?.cancel()
+        running = false
+
+        if (!interruptionHandled) {
+            interruptions++
+            updateInterruptions()
+            interruptionHandled = true
+        }
+    }
+}
 }
