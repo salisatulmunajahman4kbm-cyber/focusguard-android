@@ -5,12 +5,10 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.usage.UsageStatsManager
 import android.app.usage.UsageEvents
-import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.graphics.Color
 import android.view.Gravity
 import android.widget.*
@@ -103,9 +101,7 @@ class MainActivity : Activity() {
         val start = Button(this)
         start.text = "MULAI"
         start.setOnClickListener {
-            if (!running && remaining > 0) {
-                startTimer()
-            }
+            if (!running && remaining > 0) startTimer()
         }
         layout.addView(start)
 
@@ -131,26 +127,8 @@ class MainActivity : Activity() {
         layout.addView(reset)
 
         setContentView(layout)
-
         updateDisplay()
         updateInterruptions()
-    }
-
-    private fun isDefaultAllowed(label: String): Boolean {
-        val name = label.lowercase()
-
-        return name.contains("chatgpt") ||
-            name == "google" ||
-            name.contains("gemini") ||
-            name.contains("whatsapp") ||
-            name.contains("wps") ||
-            name == "drive" ||
-            name.contains("grok") ||
-            name.contains("auralypse") ||
-            name.contains("file manager") ||
-            name == "files" ||
-            name == "my files" ||
-            name.contains("documents")
     }
 
     private fun loadAllowedApps() {
@@ -159,24 +137,18 @@ class MainActivity : Activity() {
             MODE_PRIVATE
         )
 
-        if (prefs.contains("allowed_apps")) {
-            allowedApps = (
-                prefs.getStringSet("allowed_apps", emptySet())
-                    ?: emptySet()
-            ).toMutableSet()
-            return
-        }
+        allowedApps = (
+            prefs.getStringSet("allowed_apps", emptySet())
+                ?: emptySet()
+        ).toMutableSet()
 
-        val installed = packageManager.getInstalledApplications(0)
+        // Aplikasi navigasi dan sistem Samsung
+        allowedApps.add("com.sec.android.app.launcher")
+        allowedApps.add("com.android.systemui")
 
-        allowedApps = installed.filter { app ->
-            val label = packageManager
-                .getApplicationLabel(app).toString()
-
-            isDefaultAllowed(label)
-        }.map { it.packageName }.toMutableSet()
-
-        // Pemilih dokumen Android
+        // WhatsApp dan pemilih dokumen
+        allowedApps.add("com.whatsapp")
+        allowedApps.add("com.whatsapp.w4b")
         allowedApps.add("com.google.android.documentsui")
         allowedApps.add("com.android.documentsui")
 
@@ -211,29 +183,26 @@ class MainActivity : Activity() {
 
         AlertDialog.Builder(this)
             .setTitle("Aplikasi yang Diizinkan")
-            .setMultiChoiceItems(
-                labels,
-                checked
-            ) { _, which, isChecked ->
-                val packageName = apps[which].packageName
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                val appPackage = apps[which].packageName
 
-                if (isChecked) {
-                    selected.add(packageName)
-                } else {
-                    selected.remove(packageName)
-                }
+                if (isChecked) selected.add(appPackage)
+                else selected.remove(appPackage)
             }
             .setPositiveButton("SIMPAN") { _, _ ->
                 allowedApps = selected
+
+                // Pastikan aplikasi sistem tetap diizinkan
+                allowedApps.add("com.sec.android.app.launcher")
+                allowedApps.add("com.android.systemui")
+                allowedApps.add("com.whatsapp")
+                allowedApps.add("com.whatsapp.w4b")
 
                 getSharedPreferences(
                     "focusguard_settings",
                     MODE_PRIVATE
                 ).edit()
-                    .putStringSet(
-                        "allowed_apps",
-                        allowedApps
-                    )
+                    .putStringSet("allowed_apps", allowedApps)
                     .apply()
 
                 Toast.makeText(
@@ -250,7 +219,6 @@ class MainActivity : Activity() {
         running = true
 
         timer = object : CountDownTimer(remaining, 1000) {
-
             override fun onTick(millisUntilFinished: Long) {
                 remaining = millisUntilFinished
                 updateDisplay()
@@ -287,36 +255,51 @@ class MainActivity : Activity() {
     }
 
     private fun checkFocusStatus() {
-        val power = getSystemService(POWER_SERVICE) as PowerManager
-
-        if (!power.isInteractive) {
-            pauseForInterruption()
-            return
-        }
-
         val usage = getSystemService(USAGE_STATS_SERVICE)
                 as UsageStatsManager
 
         val end = System.currentTimeMillis()
-        val events = usage.queryEvents(end - 15000, end)
+        val events = usage.queryEvents(end - 8000, end)
 
         val event = UsageEvents.Event()
         var latestPackage: String? = null
         var latestTime = 0L
+        var latestIsForeground = false
 
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
 
-            if (event.eventType ==
-                UsageEvents.Event.MOVE_TO_FOREGROUND &&
-                event.timeStamp >= latestTime
-            ) {
-                latestTime = event.timeStamp
-                latestPackage = event.packageName
+            val isForeground =
+                event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND ||
+                event.eventType == UsageEvents.Event.ACTIVITY_RESUMED
+
+            val isBackground =
+                event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND ||
+                event.eventType == UsageEvents.Event.ACTIVITY_PAUSED
+
+            if (event.timeStamp >= latestTime) {
+                if (isForeground) {
+                    latestTime = event.timeStamp
+                    latestPackage = event.packageName
+                    latestIsForeground = true
+                } else if (
+                    isBackground &&
+                    event.packageName == latestPackage
+                ) {
+                    latestTime = event.timeStamp
+                    latestPackage = null
+                    latestIsForeground = false
+                }
             }
         }
 
-        if (latestPackage != null &&
+        // Hanya periksa perpindahan aplikasi yang baru terjadi.
+        val recentEvent = latestTime >= end - 5000
+
+        if (
+            recentEvent &&
+            latestIsForeground &&
+            latestPackage != null &&
             latestPackage != packageName &&
             !allowedApps.contains(latestPackage)
         ) {
