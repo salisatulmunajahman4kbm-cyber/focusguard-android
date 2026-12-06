@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
 private var presenceDetection: PresenceDetection? = null
 private var cameraPermissionRequested = false
 private var faceAbsent = false
+    private var pausedByPresence = false
     // Data sesi aktif
     private var sessionActive = false
     private var sessionId = ""
@@ -121,6 +122,15 @@ private var faceAbsent = false
         buildLayout()
         showPage(0)
     }
+   if (android.os.Build.VERSION.SDK_INT >= 23 &&
+    checkSelfPermission(android.Manifest.permission.CAMERA) !=
+    android.content.pm.PackageManager.PERMISSION_GRANTED
+) {
+    requestPermissions(
+        arrayOf(android.Manifest.permission.CAMERA),
+        200
+    )
+} 
 
     // =====================================
     // INTERFACE
@@ -444,7 +454,34 @@ private fun card(): LinearLayout {
         interruptCard.addView(interruptionText)
         content.addView(interruptCard)
 
-        updateDisplay()
+   val presenceCard = card()
+
+presenceCard.addView(
+    makeText("SMART PRESENCE", 16f, true)
+)
+
+presenceCard.addView(
+    makeText(
+        "Jeda timer otomatis jika wajah tidak terdeteksi selama 30 detik.",
+        13f,
+        false,
+        secondaryColor
+    )
+)
+
+presenceCard.addView(
+    makeButton("AKTIFKAN SMART PRESENCE") {
+        startPresenceDetection()
+    }
+)
+
+presenceCard.addView(
+    makeButton("MATIKAN SMART PRESENCE") {
+        stopPresenceDetection()
+    }
+)
+
+content.addView(presenceCard)     updateDisplay()
         updateInterruptions()
     }
 
@@ -1434,6 +1471,74 @@ private fun card(): LinearLayout {
 
         interruptionText.text = "Interupsi: $interruptions"
     }
+private fun startPresenceDetection() {
+    if (!running) {
+        Toast.makeText(
+            this,
+            "Mulai timer belajar terlebih dahulu.",
+            Toast.LENGTH_SHORT
+        ).show()
+        return
+    }
+
+    if (checkSelfPermission(android.Manifest.permission.CAMERA) !=
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+    ) {
+        requestPermissions(
+            arrayOf(android.Manifest.permission.CAMERA),
+            200
+        )
+        return
+    }
+
+    presenceDetection?.release()
+
+    presenceDetection = PresenceDetection(this) { present ->
+
+        if (!present && running) {
+            pausedByPresence = true
+            pauseTimer()
+
+            Toast.makeText(
+                this,
+                "Timer dijeda: wajah tidak terdeteksi.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+
+        if (present && pausedByPresence) {
+            AlertDialog.Builder(this)
+                .setTitle("Wajah terdeteksi")
+                .setMessage("Apakah kamu ingin melanjutkan sesi belajar?")
+                .setPositiveButton("LANJUTKAN") { _, _ ->
+                    pausedByPresence = false
+                    startTimer()
+                }
+                .setNegativeButton("NANTI", null)
+                .show()
+        }
+    }
+
+    presenceDetection?.start(this)
+
+    Toast.makeText(
+        this,
+        "Smart Presence diaktifkan.",
+        Toast.LENGTH_SHORT
+    ).show()
+}
+
+private fun stopPresenceDetection() {
+    presenceDetection?.release()
+    presenceDetection = null
+
+    Toast.makeText(
+        this,
+        "Smart Presence dimatikan.",
+        Toast.LENGTH_SHORT
+    ).show()
+}
+
 
     // =====================================
     // DESTROY
