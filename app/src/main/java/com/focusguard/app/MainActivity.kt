@@ -16,6 +16,11 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.widget.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : Activity() {
 
@@ -41,37 +46,55 @@ class MainActivity : Activity() {
     private var currentPage = 0
     private var themeIndex = 0
 
+    // Data sesi aktif
+    private var sessionActive = false
+    private var sessionId = ""
+    private var sessionStartTime = 0L
+
     private val themeNames = arrayOf(
-        "Midnight Blue",
-        "Galaxy Purple",
-        "Emerald Dark",
-        "Crimson Black",
-        "Clean Light",
-        "Deep Space"
+        "Sunset",
+        "Forest",
+        "Ocean",
+        "Space",
+        "Nature"
     )
 
+    // Warna gradasi setiap tema
     private val themeColors = arrayOf(
-        intArrayOf(0xFF101A30.toInt(), 0xFF172D50.toInt()),
-        intArrayOf(0xFF211638.toInt(), 0xFF45266C.toInt()),
-        intArrayOf(0xFF102A26.toInt(), 0xFF1B5141.toInt()),
-        intArrayOf(0xFF21151B.toInt(), 0xFF54202B.toInt()),
-        intArrayOf(0xFFF0F4FA.toInt(), 0xFFDCE8F7.toInt()),
-        intArrayOf(0xFF080D20.toInt(), 0xFF17234A.toInt())
+        intArrayOf(
+            0xFF542B35.toInt(),
+            0xFFE77B48.toInt()
+        ),
+        intArrayOf(
+            0xFF102B24.toInt(),
+            0xFF347A50.toInt()
+        ),
+        intArrayOf(
+            0xFF092D48.toInt(),
+            0xFF087EAA.toInt()
+        ),
+        intArrayOf(
+            0xFF100D2B.toInt(),
+            0xFF49347D.toInt()
+        ),
+        intArrayOf(
+            0xFF173B36.toInt(),
+            0xFF8BAF78.toInt()
+        )
     )
 
     private val textColor: Int
-        get() = if (themeIndex == 4) {
-            Color.rgb(25, 38, 60)
-        } else {
-            Color.WHITE
-        }
+        get() = Color.WHITE
 
     private val secondaryColor: Int
-        get() = if (themeIndex == 4) {
-            Color.rgb(80, 100, 125)
-        } else {
-            Color.rgb(185, 205, 235)
-        }
+        get() = Color.rgb(210, 225, 240)
+
+    private val prefs by lazy {
+        getSharedPreferences(
+            "focusguard_settings",
+            MODE_PRIVATE
+        )
+    }
 
     private val monitorRunnable = object : Runnable {
         override fun run() {
@@ -86,21 +109,26 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         loadAllowedApps()
-        restoreTimer()
 
-        themeIndex = getSharedPreferences(
-            "focusguard_settings",
-            MODE_PRIVATE
-        ).getInt("theme_index", 0).coerceIn(0, 5)
+        themeIndex = prefs.getInt(
+            "theme_index",
+            0
+        ).coerceIn(0, 4)
+
+        restoreTimer()
 
         buildLayout()
         showPage(0)
     }
 
+    // =====================================
+    // INTERFACE
+    // =====================================
+
     private fun buildLayout() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 18, 20, 0)
+            setPadding(16, 12, 16, 0)
         }
 
         setContentView(root)
@@ -122,43 +150,27 @@ class MainActivity : Activity() {
                 setTypeface(null, Typeface.BOLD)
             }
 
-            setPadding(5, 10, 5, 10)
+            setPadding(5, 9, 5, 9)
         }
     }
 
     private fun card(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(18, 15, 18, 15)
+            setPadding(16, 13, 16, 13)
 
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-
-                setColor(
-                    if (themeIndex == 4) {
-                        0xFFFFFFFF.toInt()
-                    } else {
-                        0x33FFFFFF
-                    }
-                )
-
-                cornerRadius = 24f
-
-                setStroke(
-                    1,
-                    if (themeIndex == 4) {
-                        0xFFD0DCEC.toInt()
-                    } else {
-                        0x447CAEFF
-                    }
-                )
+                setColor(0x332FFFFFF)
+                cornerRadius = 22f
+                setStroke(1, 0x557FFFFFF)
             }
 
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                bottomMargin = 14
+                bottomMargin = 12
             }
         }
     }
@@ -169,8 +181,8 @@ class MainActivity : Activity() {
     ): Button {
         return Button(this).apply {
             text = label
-            setTextColor(Color.WHITE)
             textSize = 13f
+            setTextColor(Color.WHITE)
             setOnClickListener {
                 action()
             }
@@ -179,29 +191,26 @@ class MainActivity : Activity() {
 
     private fun showPage(page: Int) {
         currentPage = page
-
         root.removeAllViews()
-
-        val colors = themeColors[themeIndex]
 
         root.background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            colors
+            themeColors[themeIndex]
         )
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(5, 0, 5, 12)
+            setPadding(4, 0, 4, 8)
         }
 
         header.addView(
-            makeText("FOCUSGUARD", 25f, true)
+            makeText("FOCUSGUARD", 24f, true)
         )
 
         header.addView(
             makeText(
                 "YOUR FOCUS, YOUR FUTURE",
-                11f,
+                10f,
                 false,
                 secondaryColor
             )
@@ -213,7 +222,7 @@ class MainActivity : Activity() {
 
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(2, 5, 2, 15)
+            setPadding(2, 4, 2, 12)
         }
 
         scroll.addView(content)
@@ -232,11 +241,16 @@ class MainActivity : Activity() {
             1 -> showTimer()
             2 -> showAppControl()
             3 -> showStatistics()
-            4 -> showSettings()
+            4 -> showHistory()
+            5 -> showSettings()
         }
 
         showNavigation()
     }
+
+    // =====================================
+    // HOME
+    // =====================================
 
     private fun showHome() {
         content.addView(
@@ -255,32 +269,22 @@ class MainActivity : Activity() {
         val timerCard = card()
 
         timerCard.addView(
-            makeText(
-                "WAKTU FOKUS",
-                14f,
-                true,
-                secondaryColor
-            )
+            makeText("WAKTU FOKUS", 14f, true, secondaryColor)
         )
 
-        val time = makeText("25:00", 42f, true)
-        timerCard.addView(time)
+        display = makeText("25:00", 42f, true)
+        timerCard.addView(display)
 
         timerCard.addView(
             makeText(
-                if (running) {
-                    "Sesi sedang berjalan"
-                } else {
-                    "Siap memulai sesi belajar"
-                },
+                if (running) "Sesi sedang berjalan"
+                else if (sessionActive) "Sesi sedang terjeda"
+                else "Siap memulai sesi belajar",
                 13f,
                 false,
                 secondaryColor
             )
         )
-
-        display = time
-        updateDisplay()
 
         timerCard.addView(
             makeButton("BUKA FOCUS TIMER") {
@@ -289,20 +293,24 @@ class MainActivity : Activity() {
         )
 
         content.addView(timerCard)
+        updateDisplay()
 
         val stats = card()
 
         stats.addView(
-            makeText("RINGKASAN", 16f, true)
-        )
-
-        stats.addView(
-            makeText("Interupsi: $interruptions", 17f)
+            makeText("RINGKASAN BELAJAR", 16f, true)
         )
 
         stats.addView(
             makeText(
-                "Durasi pilihan: $selectedMinutes menit",
+                "Total sesi: ${getHistory().length()}",
+                15f
+            )
+        )
+
+        stats.addView(
+            makeText(
+                "Total interupsi: ${getTotalInterruptions()}",
                 14f,
                 false,
                 secondaryColor
@@ -319,7 +327,7 @@ class MainActivity : Activity() {
 
         appCard.addView(
             makeText(
-                "Atur aplikasi yang boleh dibuka saat belajar.",
+                "Atur aplikasi yang boleh dibuka selama belajar.",
                 13f,
                 false,
                 secondaryColor
@@ -334,6 +342,10 @@ class MainActivity : Activity() {
 
         content.addView(appCard)
     }
+
+    // =====================================
+    // TIMER
+    // =====================================
 
     private fun showTimer() {
         content.addView(
@@ -377,7 +389,7 @@ class MainActivity : Activity() {
             button.text = "$minutes"
 
             button.setOnClickListener {
-                if (!running) {
+                if (!running && !sessionActive) {
                     selectedMinutes = minutes
                     remaining = minutes * 60 * 1000L
                     saveTimer()
@@ -394,7 +406,10 @@ class MainActivity : Activity() {
         timerCard.addView(choices)
 
         timerCard.addView(
-            makeButton("MULAI") {
+            makeButton(
+                if (sessionActive && !running) "LANJUTKAN"
+                else "MULAI"
+            ) {
                 if (!running && remaining > 0) {
                     startTimer()
                 }
@@ -429,6 +444,10 @@ class MainActivity : Activity() {
         updateDisplay()
         updateInterruptions()
     }
+
+    // =====================================
+    // APP CONTROL
+    // =====================================
 
     private fun showAppControl() {
         content.addView(
@@ -486,50 +505,78 @@ class MainActivity : Activity() {
         content.addView(info)
     }
 
+    // =====================================
+    // STATISTIK
+    // =====================================
+
     private fun showStatistics() {
         content.addView(
-            makeText("Statistik", 25f, true)
+            makeText("Statistik Belajar", 25f, true)
         )
+
+        val history = getHistory()
+
+        var totalTime = 0L
+        var totalInterruptions = 0
+        var longest = 0L
+
+        for (i in 0 until history.length()) {
+            val item = history.optJSONObject(i) ?: continue
+
+            val duration = item.optLong("duration", 0L)
+            val breaks = item.optInt("interruptions", 0)
+
+            totalTime += duration
+            totalInterruptions += breaks
+
+            if (duration > longest) {
+                longest = duration
+            }
+        }
+
+        val sessions = history.length()
+
+        val average = if (sessions > 0) {
+            totalTime / sessions
+        } else {
+            0L
+        }
 
         val statsCard = card()
 
         statsCard.addView(
-            makeText("RINGKASAN SESI", 16f, true)
+            makeText("TOTAL WAKTU BELAJAR", 14f, true, secondaryColor)
+        )
+
+        statsCard.addView(
+            makeText(formatDuration(totalTime), 29f, true)
         )
 
         statsCard.addView(
             makeText(
-                "Total interupsi: $interruptions",
-                20f,
-                true
+                "Jumlah sesi: $sessions",
+                17f
             )
         )
 
         statsCard.addView(
             makeText(
-                "Durasi pilihan: $selectedMinutes menit",
-                15f,
-                false,
-                secondaryColor
+                "Rata-rata durasi: ${formatDuration(average)}",
+                16f
             )
         )
 
-        val elapsed = if (running) {
-            (SystemClock.elapsedRealtime() - endTime + remaining)
-                .coerceAtLeast(0)
-        } else {
-            (selectedMinutes * 60 * 1000L - remaining)
-                .coerceAtLeast(0)
-        }
-
-        val minutes = elapsed / 60000
+        statsCard.addView(
+            makeText(
+                "Jumlah interupsi: $totalInterruptions",
+                16f
+            )
+        )
 
         statsCard.addView(
             makeText(
-                "Perkiraan waktu sesi berjalan: $minutes menit",
-                14f,
-                false,
-                secondaryColor
+                "Rekor belajar terlama: ${formatDuration(longest)}",
+                16f
             )
         )
 
@@ -543,7 +590,7 @@ class MainActivity : Activity() {
 
         note.addView(
             makeText(
-                "Bangun kebiasaan belajar sedikit demi sedikit.",
+                "Setiap sesi belajar adalah langkah menuju tujuanmu.",
                 14f,
                 false,
                 secondaryColor
@@ -553,6 +600,109 @@ class MainActivity : Activity() {
         content.addView(note)
     }
 
+    // =====================================
+    // RIWAYAT
+    // =====================================
+
+    private fun showHistory() {
+        content.addView(
+            makeText("Riwayat Belajar", 25f, true)
+        )
+
+        content.addView(
+            makeText(
+                "Catatan sesi belajar yang tersimpan di perangkat.",
+                13f,
+                false,
+                secondaryColor
+            )
+        )
+
+        val history = getHistory()
+
+        if (history.length() == 0) {
+            val emptyCard = card()
+
+            emptyCard.addView(
+                makeText(
+                    "Belum ada riwayat belajar.",
+                    16f,
+                    true
+                )
+            )
+
+            emptyCard.addView(
+                makeText(
+                    "Mulai sesi pertamamu untuk membuat riwayat.",
+                    13f,
+                    false,
+                    secondaryColor
+                )
+            )
+
+            content.addView(emptyCard)
+            return
+        }
+
+        for (i in history.length() - 1 downTo 0) {
+            val item = history.optJSONObject(i) ?: continue
+
+            val historyCard = card()
+
+            val date = item.optString("date", "-")
+            val start = item.optString("start", "-")
+            val duration = item.optLong("duration", 0L)
+            val breaks = item.optInt("interruptions", 0)
+            val status = item.optString("status", "Terjeda")
+
+            historyCard.addView(
+                makeText(date, 17f, true)
+            )
+
+            historyCard.addView(
+                makeText(
+                    "Jam mulai: $start",
+                    14f,
+                    false,
+                    secondaryColor
+                )
+            )
+
+            historyCard.addView(
+                makeText(
+                    "Durasi: ${formatDuration(duration)}",
+                    14f
+                )
+            )
+
+            historyCard.addView(
+                makeText(
+                    "Interupsi: $breaks kali",
+                    14f
+                )
+            )
+
+            historyCard.addView(
+                makeText(
+                    "Status: $status",
+                    14f,
+                    true,
+                    if (status == "Selesai") {
+                        0xFF8EF0B0.toInt()
+                    } else {
+                        0xFFFFD27D.toInt()
+                    }
+                )
+            )
+
+            content.addView(historyCard)
+        }
+    }
+
+    // =====================================
+    // PENGATURAN TEMA
+    // =====================================
+
     private fun showSettings() {
         content.addView(
             makeText("Pengaturan", 25f, true)
@@ -560,7 +710,7 @@ class MainActivity : Activity() {
 
         content.addView(
             makeText(
-                "Atur tampilan FOCUSGUARD sesuai seleramu.",
+                "Pilih suasana background FOCUSGUARD.",
                 13f,
                 false,
                 secondaryColor
@@ -586,14 +736,11 @@ class MainActivity : Activity() {
             button.setOnClickListener {
                 themeIndex = index
 
-                getSharedPreferences(
-                    "focusguard_settings",
-                    MODE_PRIVATE
-                ).edit()
+                prefs.edit()
                     .putInt("theme_index", themeIndex)
                     .apply()
 
-                showPage(4)
+                showPage(5)
 
                 Toast.makeText(
                     this,
@@ -615,7 +762,7 @@ class MainActivity : Activity() {
 
         about.addView(
             makeText(
-                "FOCUSGUARD 2.0\nYour Focus, Your Future",
+                "FOCUSGUARD 3.0\nYour Focus, Your Future",
                 14f,
                 false,
                 secondaryColor
@@ -625,11 +772,16 @@ class MainActivity : Activity() {
         content.addView(about)
     }
 
+    // =====================================
+    // NAVIGASI
+    // =====================================
+
     private fun showNavigation() {
+        val navScroll = HorizontalScrollView(this)
+
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(0, 5, 0, 10)
         }
 
         val names = arrayOf(
@@ -637,6 +789,7 @@ class MainActivity : Activity() {
             "◷\nTimer",
             "▣\nApps",
             "▤\nStats",
+            "▤\nRiwayat",
             "⚙\nSet"
         )
 
@@ -645,13 +798,13 @@ class MainActivity : Activity() {
             val button = TextView(this)
 
             button.text = name
-            button.textSize = 12f
+            button.textSize = 11f
             button.gravity = Gravity.CENTER
-            button.setPadding(2, 8, 2, 8)
+            button.setPadding(12, 8, 12, 8)
 
             button.setTextColor(
                 if (currentPage == index) {
-                    0xFF55C8FF.toInt()
+                    0xFF8BD8FF.toInt()
                 } else {
                     secondaryColor
                 }
@@ -663,22 +816,34 @@ class MainActivity : Activity() {
 
             nav.addView(
                 button,
-                LinearLayout.LayoutParams(0, 58, 1f)
+                LinearLayout.LayoutParams(
+                    68,
+                    58
+                )
             )
         }
 
-        root.addView(nav)
+        navScroll.addView(nav)
+
+        root.addView(
+            navScroll,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                60
+            )
+        )
     }
 
-    private fun loadAllowedApps() {
-        val prefs = getSharedPreferences(
-            "focusguard_settings",
-            MODE_PRIVATE
-        )
+    // =====================================
+    // PENYIMPANAN APLIKASI YANG DIIZINKAN
+    // =====================================
 
+    private fun loadAllowedApps() {
         allowedApps = (
-            prefs.getStringSet("allowed_apps", emptySet())
-                ?: emptySet()
+            prefs.getStringSet(
+                "allowed_apps",
+                emptySet()
+            ) ?: emptySet()
         ).toMutableSet()
 
         allowedApps.add("com.sec.android.app.launcher")
@@ -692,11 +857,11 @@ class MainActivity : Activity() {
     }
 
     private fun saveAllowedApps() {
-        getSharedPreferences(
-            "focusguard_settings",
-            MODE_PRIVATE
-        ).edit()
-            .putStringSet("allowed_apps", allowedApps)
+        prefs.edit()
+            .putStringSet(
+                "allowed_apps",
+                allowedApps.toSet()
+            )
             .apply()
     }
 
@@ -764,11 +929,112 @@ class MainActivity : Activity() {
             .show()
     }
 
+    // =====================================
+    // RIWAYAT SESSION STORAGE
+    // =====================================
+
+    private fun getHistory(): JSONArray {
+        return try {
+            JSONArray(
+                prefs.getString("study_history", "[]")
+            )
+        } catch (e: Exception) {
+            JSONArray()
+        }
+    }
+
+    private fun saveHistory(history: JSONArray) {
+        prefs.edit()
+            .putString("study_history", history.toString())
+            .apply()
+    }
+
+    private fun saveSessionRecord(status: String) {
+        if (!sessionActive || sessionId.isEmpty()) return
+
+        val history = getHistory()
+        val now = System.currentTimeMillis()
+
+        val totalDuration = selectedMinutes * 60 * 1000L
+        val studied = (
+            totalDuration - remaining
+        ).coerceAtLeast(0)
+
+        val dateFormat = SimpleDateFormat(
+            "dd MMMM yyyy",
+            Locale("id", "ID")
+        )
+
+        val timeFormat = SimpleDateFormat(
+            "HH:mm",
+            Locale.getDefault()
+        )
+
+        val record = JSONObject().apply {
+            put("id", sessionId)
+            put(
+                "date",
+                dateFormat.format(Date(sessionStartTime))
+            )
+            put(
+                "start",
+                timeFormat.format(Date(sessionStartTime))
+            )
+            put("duration", studied)
+            put("interruptions", interruptions)
+            put("status", status)
+            put("updated", now)
+        }
+
+        var found = false
+
+        for (i in 0 until history.length()) {
+            val old = history.optJSONObject(i) ?: continue
+
+            if (old.optString("id") == sessionId) {
+                history.put(i, record)
+                found = true
+                break
+            }
+        }
+
+        if (!found) {
+            history.put(record)
+        }
+
+        saveHistory(history)
+    }
+
+    private fun getTotalInterruptions(): Int {
+        val history = getHistory()
+        var total = 0
+
+        for (i in 0 until history.length()) {
+            total += history.optJSONObject(i)
+                ?.optInt("interruptions", 0) ?: 0
+        }
+
+        return total
+    }
+
+    private fun formatDuration(milliseconds: Long): String {
+        val totalMinutes = milliseconds / 60000
+        val hours = totalMinutes / 60
+        val minutes = totalMinutes % 60
+
+        return if (hours > 0) {
+            "$hours jam $minutes menit"
+        } else {
+            "$minutes menit"
+        }
+    }
+
+    // =====================================
+    // TIMER STORAGE
+    // =====================================
+
     private fun saveTimer() {
-        getSharedPreferences(
-            "focusguard_settings",
-            MODE_PRIVATE
-        ).edit()
+        prefs.edit()
             .putLong("service_remaining", remaining)
             .putBoolean("service_running", running)
             .putLong(
@@ -777,48 +1043,105 @@ class MainActivity : Activity() {
             )
             .putInt("interruptions", interruptions)
             .putInt("selected_minutes", selectedMinutes)
+            .putBoolean("session_active", sessionActive)
+            .putString("session_id", sessionId)
+            .putLong("session_start_time", sessionStartTime)
             .apply()
     }
 
     private fun restoreTimer() {
-        val prefs = getSharedPreferences(
-            "focusguard_settings",
-            MODE_PRIVATE
+        selectedMinutes = prefs.getInt(
+            "selected_minutes",
+            25
         )
 
-        selectedMinutes = prefs.getInt("selected_minutes", 25)
-        interruptions = prefs.getInt("interruptions", 0)
+        interruptions = prefs.getInt(
+            "interruptions",
+            0
+        )
+
+        sessionActive = prefs.getBoolean(
+            "session_active",
+            false
+        )
+
+        sessionId = prefs.getString(
+            "session_id",
+            ""
+        ) ?: ""
+
+        sessionStartTime = prefs.getLong(
+            "session_start_time",
+            0L
+        )
 
         val wasRunning = prefs.getBoolean(
             "service_running",
             false
         )
 
-        endTime = prefs.getLong("service_end_time", 0L)
+        endTime = prefs.getLong(
+            "service_end_time",
+            0L
+        )
 
-        remaining = if (wasRunning && endTime > 0L) {
-            (endTime - SystemClock.elapsedRealtime())
-                .coerceAtLeast(0)
-        } else {
-            prefs.getLong(
-                "service_remaining",
-                selectedMinutes * 60 * 1000L
-            )
+        remaining = prefs.getLong(
+            "service_remaining",
+            selectedMinutes * 60 * 1000L
+        )
+
+        if (wasRunning && endTime > 0L) {
+            val candidate = endTime -
+                SystemClock.elapsedRealtime()
+
+            val maxDuration = selectedMinutes * 60 * 1000L
+
+            if (candidate in 1..maxDuration) {
+                remaining = candidate
+                running = false
+                startTimer()
+                return
+            }
+
+            // Kemungkinan perangkat sempat dimatikan/restart
+            remaining = remaining.coerceIn(0L, maxDuration)
+            running = false
+
+            if (sessionActive) {
+                saveSessionRecord("Terjeda")
+            }
+
+            saveTimer()
+            return
         }
 
         running = false
 
-        if (wasRunning && remaining > 0) {
-            startTimer()
-        } else if (wasRunning && remaining == 0L) {
-            remaining = 0
-            saveTimer()
+        if (sessionActive) {
+            saveSessionRecord("Terjeda")
         }
     }
 
+    // =====================================
+    // MULAI TIMER
+    // =====================================
+
     private fun startTimer() {
+        if (remaining <= 0L) return
+
+        if (!sessionActive) {
+            sessionActive = true
+            sessionId = System.currentTimeMillis().toString()
+            sessionStartTime = System.currentTimeMillis()
+            interruptions = 0
+            interruptionHandled = false
+        }
+
         running = true
+
         endTime = SystemClock.elapsedRealtime() + remaining
+
+        saveTimer()
 
         val serviceIntent = Intent(
             this,
@@ -840,6 +1163,8 @@ class MainActivity : Activity() {
             }
         } catch (e: Exception) {
             running = false
+            saveSessionRecord("Terjeda")
+            saveTimer()
 
             Toast.makeText(
                 this,
@@ -864,7 +1189,11 @@ class MainActivity : Activity() {
                 remaining = 0
                 running = false
 
+                saveSessionRecord("Selesai")
+
+                sessionActive = false
                 saveTimer()
+
                 updateDisplay()
 
                 Toast.makeText(
@@ -874,7 +1203,13 @@ class MainActivity : Activity() {
                 ).show()
             }
         }.start()
+
+        updateDisplay()
     }
+
+    // =====================================
+    // PAUSE
+    // =====================================
 
     private fun pauseTimer() {
         if (!running) return
@@ -894,14 +1229,29 @@ class MainActivity : Activity() {
         intent.action = FocusTimerService.ACTION_PAUSE
         startService(intent)
 
+        saveSessionRecord("Terjeda")
         saveTimer()
+
         updateDisplay()
+        updateInterruptions()
     }
+
+    // =====================================
+    // RESET
+    // =====================================
 
     private fun resetTimer() {
         timer?.cancel()
 
+        if (sessionActive) {
+            saveSessionRecord("Terjeda")
+        }
+
         running = false
+        sessionActive = false
+        sessionId = ""
+        sessionStartTime = 0L
+
         remaining = selectedMinutes * 60 * 1000L
         interruptions = 0
         interruptionHandled = false
@@ -916,9 +1266,14 @@ class MainActivity : Activity() {
         startService(intent)
 
         saveTimer()
+
         updateDisplay()
         updateInterruptions()
     }
+
+    // =====================================
+    // MONITOR APLIKASI
+    // =====================================
 
     override fun onPause() {
         super.onPause()
@@ -945,6 +1300,9 @@ class MainActivity : Activity() {
             if (remaining == 0L) {
                 running = false
                 timer?.cancel()
+
+                saveSessionRecord("Selesai")
+                sessionActive = false
                 saveTimer()
             }
         }
@@ -981,12 +1339,10 @@ class MainActivity : Activity() {
                     UsageEvents.Event.ACTIVITY_PAUSED
 
             if (event.timeStamp >= latestTime) {
-
                 if (isForeground) {
                     latestTime = event.timeStamp
                     latestPackage = event.packageName
                     latestIsForeground = true
-
                 } else if (
                     isBackground &&
                     event.packageName == latestPackage
@@ -1011,6 +1367,10 @@ class MainActivity : Activity() {
             pauseForInterruption()
         }
     }
+
+    // =====================================
+    // INTERUPSI
+    // =====================================
 
     private fun pauseForInterruption() {
         if (!running) return
@@ -1043,9 +1403,14 @@ class MainActivity : Activity() {
             ).show()
         }
 
+        saveSessionRecord("Terjeda")
         saveTimer()
         updateDisplay()
     }
+
+    // =====================================
+    // UPDATE TAMPILAN
+    // =====================================
 
     private fun updateDisplay() {
         if (!::display.isInitialized) return
@@ -1054,6 +1419,7 @@ class MainActivity : Activity() {
         val seconds = (remaining % 60000) / 1000
 
         display.text = String.format(
+            Locale.getDefault(),
             "%02d:%02d",
             minutes,
             seconds
@@ -1066,11 +1432,20 @@ class MainActivity : Activity() {
         interruptionText.text = "Interupsi: $interruptions"
     }
 
+    // =====================================
+    // DESTROY
+    // =====================================
+
     override fun onDestroy() {
         activityPaused = false
 
         handler.removeCallbacksAndMessages(null)
+
         timer?.cancel()
+
+        if (sessionActive && !running) {
+            saveSessionRecord("Terjeda")
+        }
 
         super.onDestroy()
     }
