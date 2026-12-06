@@ -121,16 +121,25 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(18, 15, 18, 15)
 
-            background = GradientDrawable().apply {
-                setColor(
-                    if (themeIndex == 4)
-                        setColor(if (themeIndex == 4) 0xFFFFFFFF.toInt() else 0x332FFFFFF)
-                cornerRadius = 28f
-                setStroke(
-                    1,
-                    if (themeIndex == 4)
-                        0xFFD0DCEC.toInt()
-                    else 0x447CAEFF
+            val drawable = GradientDrawable().apply {
+    shape = GradientDrawable.RECTANGLE
+    setColor(
+        if (themeIndex == 4) {
+            0xFFFFFFFF.toInt()
+        } else {
+            0x33FFFFFF
+        }
+    )
+    cornerRadius = 24f
+    setStroke(
+        1,
+        if (themeIndex == 4) {
+            0xFFD0DCEC.toInt()
+        } else {
+            0x447CAEFF
+        }
+    )
+}
                 )
             }
 
