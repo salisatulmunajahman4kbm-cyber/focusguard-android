@@ -154,26 +154,28 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun card(): LinearLayout {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(16, 13, 16, 13)
+    
+private fun card(): LinearLayout {
+    return LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(16, 13, 16, 13)
 
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                setColor(0x332FFFFFF)
-                cornerRadius = 22f
-                setStroke(1, 0x557FFFFFF)
-            }
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(0x33FFFFFF.toInt())
+            cornerRadius = 22f
+            setStroke(1, 0x55FFFFFF.toInt())
+        }
 
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = 12
-            }
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            bottomMargin = 12
         }
     }
+}
+
 
     private fun makeButton(
         label: String,
