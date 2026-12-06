@@ -12,7 +12,10 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.View
 import android.widget.*
 
 class MainActivity : Activity() {
@@ -31,8 +34,39 @@ class MainActivity : Activity() {
 
     private var allowedApps: MutableSet<String> = mutableSetOf()
 
+    private lateinit var root: LinearLayout
+    private lateinit var content: LinearLayout
     private lateinit var display: TextView
     private lateinit var interruptionText: TextView
+
+    private var currentPage = 0
+    private var themeIndex = 0
+
+    private val themeNames = arrayOf(
+        "Midnight Blue",
+        "Galaxy Purple",
+        "Emerald Dark",
+        "Crimson Black",
+        "Clean Light",
+        "Deep Space"
+    )
+
+    private val themeColors = arrayOf(
+        intArrayOf(0xFF101A30.toInt(), 0xFF172D50.toInt()),
+        intArrayOf(0xFF211638.toInt(), 0xFF45266C.toInt()),
+        intArrayOf(0xFF102A26.toInt(), 0xFF1B5141.toInt()),
+        intArrayOf(0xFF21151B.toInt(), 0xFF54202B.toInt()),
+        intArrayOf(0xFFF0F4FA.toInt(), 0xFFDCE8F7.toInt()),
+        intArrayOf(0xFF080D20.toInt(), 0xFF17234A.toInt())
+    )
+
+    private val textColor: Int
+        get() = if (themeIndex == 4) Color.rgb(25, 38, 60)
+        else Color.WHITE
+
+    private val secondaryColor: Int
+        get() = if (themeIndex == 4) Color.rgb(80, 100, 125)
+        else Color.rgb(185, 205, 235)
 
     private val monitorRunnable = object : Runnable {
         override fun run() {
@@ -49,29 +83,255 @@ class MainActivity : Activity() {
         loadAllowedApps()
         restoreTimer()
 
-        val layout = LinearLayout(this)
-        layout.orientation = LinearLayout.VERTICAL
-        layout.gravity = Gravity.CENTER
-        layout.setPadding(30, 40, 30, 30)
-        layout.setBackgroundColor(Color.rgb(18, 24, 38))
+        themeIndex = getSharedPreferences(
+            "focusguard_settings", MODE_PRIVATE
+        ).getInt("theme_index", 0).coerceIn(0, 5)
 
-        fun makeText(value: String, size: Float): TextView {
-            return TextView(this).apply {
-                text = value
-                textSize = size
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER
-                setPadding(8, 14, 8, 14)
-            }
+        buildLayout()
+        showPage(0)
+    }
+
+    private fun buildLayout() {
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20, 18, 20, 0)
         }
 
-        layout.addView(makeText("FOCUSGUARD", 28f))
-        layout.addView(makeText("YOUR FOCUS, YOUR FUTURE", 13f))
+        setContentView(root)
+    }
 
-        display = makeText("25:00", 52f)
-        layout.addView(display)
+    private fun makeText(
+        value: String,
+        size: Float,
+        bold: Boolean = false,
+        color: Int = textColor
+    ): TextView {
+        return TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            gravity = Gravity.CENTER_VERTICAL
+            if (bold) setTypeface(null, Typeface.BOLD)
+            setPadding(5, 10, 5, 10)
+        }
+    }
 
-        layout.addView(makeText("PILIH DURASI (MENIT)", 15f))
+    private fun card(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 15, 18, 15)
+
+            background = GradientDrawable().apply {
+                setColor(
+                    if (themeIndex == 4)
+                        0xFFFFFFFF.toInt()
+                    else 0x332FFFFFF
+                )
+                cornerRadius = 28f
+                setStroke(
+                    1,
+                    if (themeIndex == 4)
+                        0xFFD0DCEC.toInt()
+                    else 0x447CAEFF
+                )
+            }
+
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = 14
+            }
+        }
+    }
+
+    private fun makeButton(
+        label: String,
+        action: () -> Unit
+    ): Button {
+        return Button(this).apply {
+            text = label
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            setOnClickListener { action() }
+        }
+    }
+
+    private fun showPage(page: Int) {
+        currentPage = page
+
+        root.removeAllViews()
+
+        val colors = themeColors[themeIndex]
+
+        root.background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            colors
+        )
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(5, 0, 5, 12)
+        }
+
+        header.addView(
+            makeText("FOCUSGUARD", 25f, true)
+        )
+
+        header.addView(
+            makeText(
+                "YOUR FOCUS, YOUR FUTURE",
+                11f,
+                false,
+                secondaryColor
+            )
+        )
+
+        root.addView(header)
+
+        val scroll = ScrollView(this)
+
+        content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(2, 5, 2, 15)
+        }
+
+        scroll.addView(content)
+
+        root.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+
+        when (page) {
+            0 -> showHome()
+            1 -> showTimer()
+            2 -> showAppControl()
+            3 -> showStatistics()
+            4 -> showSettings()
+        }
+
+        showNavigation()
+    }
+
+    private fun showHome() {
+        content.addView(
+            makeText("Selamat belajar!", 25f, true)
+        )
+
+        content.addView(
+            makeText(
+                "Tetap fokus, capai tujuanmu.",
+                14f,
+                false,
+                secondaryColor
+            )
+        )
+
+        val timerCard = card()
+
+        timerCard.addView(
+            makeText("WAKTU FOKUS", 14f, true, secondaryColor)
+        )
+
+        val time = makeText("25:00", 42f, true)
+        timerCard.addView(time)
+
+        timerCard.addView(
+            makeText(
+                if (running) "Sesi sedang berjalan"
+                else "Siap memulai sesi belajar",
+                13f,
+                false,
+                secondaryColor
+            )
+        )
+
+        display = time
+        updateDisplay()
+
+        timerCard.addView(
+            makeButton("BUKA FOCUS TIMER") {
+                showPage(1)
+            }
+        )
+
+        content.addView(timerCard)
+
+        val stats = card()
+
+        stats.addView(makeText("RINGKASAN", 16f, true))
+
+        stats.addView(
+            makeText("Interupsi: $interruptions", 17f)
+        )
+
+        stats.addView(
+            makeText(
+                "Durasi pilihan: $selectedMinutes menit",
+                14f,
+                false,
+                secondaryColor
+            )
+        )
+
+        content.addView(stats)
+
+        val appCard = card()
+
+        appCard.addView(
+            makeText("PERLINDUNGAN FOKUS", 16f, true)
+        )
+
+        appCard.addView(
+            makeText(
+                "Atur aplikasi yang boleh dibuka saat belajar.",
+                13f,
+                false,
+                secondaryColor
+            )
+        )
+
+        appCard.addView(
+            makeButton("ATUR APLIKASI") {
+                showPage(2)
+            }
+        )
+
+        content.addView(appCard)
+    }
+
+    private fun showTimer() {
+        content.addView(
+            makeText("Focus Timer", 25f, true)
+        )
+
+        content.addView(
+            makeText(
+                "Pilih durasi belajar dan mulai fokus.",
+                13f,
+                false,
+                secondaryColor
+            )
+        )
+
+        val timerCard = card()
+
+        timerCard.addView(
+            makeText("WAKTU TERSISA", 14f, true, secondaryColor)
+        )
+
+        display = makeText("25:00", 48f, true)
+        display.gravity = Gravity.CENTER
+        timerCard.addView(display)
+
+        timerCard.addView(
+            makeText("PILIH DURASI (MENIT)", 14f, true)
+        )
 
         val choices = LinearLayout(this)
         choices.gravity = Gravity.CENTER
@@ -89,48 +349,284 @@ class MainActivity : Activity() {
                 }
             }
 
-            choices.addView(button)
+            choices.addView(
+                button,
+                LinearLayout.LayoutParams(0, 55, 1f)
+            )
         }
 
-        layout.addView(choices)
+        timerCard.addView(choices)
 
-        val allowedButton = Button(this)
-        allowedButton.text = "ATUR APLIKASI YANG DIIZINKAN"
-        allowedButton.setOnClickListener {
-            showAllowedAppsDialog()
-        }
-        layout.addView(allowedButton)
-
-        interruptionText = makeText("Interupsi: 0", 17f)
-        layout.addView(interruptionText)
-
-        val start = Button(this)
-        start.text = "MULAI"
-        start.setOnClickListener {
-            if (!running && remaining > 0) {
-                startTimer()
+        timerCard.addView(
+            makeButton("MULAI") {
+                if (!running && remaining > 0) startTimer()
             }
-        }
-        layout.addView(start)
+        )
 
-        val pause = Button(this)
-        pause.text = "PAUSE"
-        pause.setOnClickListener {
-            pauseTimer()
-        }
-        layout.addView(pause)
+        timerCard.addView(
+            makeButton("PAUSE") {
+                pauseTimer()
+            }
+        )
 
-        val reset = Button(this)
-        reset.text = "RESET"
-        reset.setOnClickListener {
-            resetTimer()
-        }
-        layout.addView(reset)
+        timerCard.addView(
+            makeButton("RESET") {
+                resetTimer()
+            }
+        )
 
-        setContentView(layout)
+        content.addView(timerCard)
+
+        val interruptCard = card()
+
+        interruptionText = makeText(
+            "Interupsi: $interruptions",
+            18f,
+            true
+        )
+
+        interruptCard.addView(interruptionText)
+
+        content.addView(interruptCard)
 
         updateDisplay()
         updateInterruptions()
+    }
+
+    private fun showAppControl() {
+        content.addView(
+            makeText("App Control", 25f, true)
+        )
+
+        content.addView(
+            makeText(
+                "Kelola aplikasi yang diizinkan selama sesi belajar.",
+                13f,
+                false,
+                secondaryColor
+            )
+        )
+
+        val appCard = card()
+
+        appCard.addView(
+            makeText("APLIKASI YANG DIIZINKAN", 15f, true)
+        )
+
+        appCard.addView(
+            makeText(
+                "${allowedApps.size} aplikasi tersimpan",
+                14f,
+                false,
+                secondaryColor
+            )
+        )
+
+        appCard.addView(
+            makeButton("ATUR DAFTAR APLIKASI") {
+                showAllowedAppsDialog()
+            }
+        )
+
+        content.addView(appCard)
+
+        val info = card()
+
+        info.addView(
+            makeText("CARA KERJA", 15f, true)
+        )
+
+        info.addView(
+            makeText(
+                "Jika aplikasi yang tidak diizinkan dibuka " +
+                "saat sesi berlangsung, timer akan dijeda.",
+                14f,
+                false,
+                secondaryColor
+            )
+        )
+
+        content.addView(info)
+    }
+
+    private fun showStatistics() {
+        content.addView(
+            makeText("Statistik", 25f, true)
+        )
+
+        val statsCard = card()
+
+        statsCard.addView(
+            makeText("RINGKASAN SESI", 16f, true)
+        )
+
+        statsCard.addView(
+            makeText(
+                "Total interupsi: $interruptions",
+                20f,
+                true
+            )
+        )
+
+        statsCard.addView(
+            makeText(
+                "Durasi pilihan: $selectedMinutes menit",
+                15f,
+                false,
+                secondaryColor
+            )
+        )
+
+        val elapsed = if (running) {
+            (SystemClock.elapsedRealtime() - endTime + remaining)
+                .coerceAtLeast(0)
+        } else {
+            (selectedMinutes * 60 * 1000L - remaining)
+                .coerceAtLeast(0)
+        }
+
+        val minutes = elapsed / 60000
+
+        statsCard.addView(
+            makeText(
+                "Perkiraan waktu sesi berjalan: $minutes menit",
+                14f,
+                false,
+                secondaryColor
+            )
+        )
+
+        content.addView(statsCard)
+
+        val note = card()
+
+        note.addView(
+            makeText("TETAP KONSISTEN", 15f, true)
+        )
+
+        note.addView(
+            makeText(
+                "Bangun kebiasaan belajar sedikit demi sedikit.",
+                14f,
+                false,
+                secondaryColor
+            )
+        )
+
+        content.addView(note)
+    }
+
+    private fun showSettings() {
+        content.addView(
+            makeText("Pengaturan", 25f, true)
+        )
+
+        content.addView(
+            makeText(
+                "Atur tampilan FOCUSGUARD sesuai seleramu.",
+                13f,
+                false,
+                secondaryColor
+            )
+        )
+
+        val themeCard = card()
+
+        themeCard.addView(
+            makeText("BACKGROUND & THEME", 16f, true)
+        )
+
+        themeNames.forEachIndexed { index, name ->
+
+            val button = Button(this)
+
+            button.text =
+                if (themeIndex == index) "✓ $name"
+                else name
+
+            button.setOnClickListener {
+                themeIndex = index
+
+                getSharedPreferences(
+                    "focusguard_settings",
+                    MODE_PRIVATE
+                ).edit()
+                    .putInt("theme_index", themeIndex)
+                    .apply()
+
+                showPage(4)
+
+                Toast.makeText(
+                    this,
+                    "$name diterapkan",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+
+            themeCard.addView(button)
+        }
+
+        content.addView(themeCard)
+
+        val about = card()
+
+        about.addView(
+            makeText("TENTANG APLIKASI", 15f, true)
+        )
+
+        about.addView(
+            makeText(
+                "FOCUSGUARD 2.0\nYour Focus, Your Future",
+                14f,
+                false,
+                secondaryColor
+            )
+        )
+
+        content.addView(about)
+    }
+
+    private fun showNavigation() {
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, 5, 0, 10)
+        }
+
+        val names = arrayOf(
+            "⌂\nHome",
+            "◷\nTimer",
+            "▣\nApps",
+            "▤\nStats",
+            "⚙\nSet"
+        )
+
+        names.forEachIndexed { index, name ->
+
+            val button = TextView(this)
+
+            button.text = name
+            button.textSize = 12f
+            button.gravity = Gravity.CENTER
+            button.setPadding(2, 8, 2, 8)
+
+            button.setTextColor(
+                if (currentPage == index)
+                    0xFF55C8FF.toInt()
+                else secondaryColor
+            )
+
+            button.setOnClickListener {
+                showPage(index)
+            }
+
+            nav.addView(
+                button,
+                LinearLayout.LayoutParams(0, 58, 1f)
+            )
+        }
+
+        root.addView(nav)
     }
 
     private fun loadAllowedApps() {
@@ -210,6 +706,8 @@ class MainActivity : Activity() {
                     "Daftar aplikasi disimpan",
                     Toast.LENGTH_SHORT
                 ).show()
+
+                showPage(2)
             }
             .setNegativeButton("BATAL", null)
             .show()
@@ -284,7 +782,7 @@ class MainActivity : Activity() {
             running = false
             Toast.makeText(
                 this,
-                "Gagal menjalankan timer latar belakang: ${e.message}",
+                "Gagal menjalankan timer: ${e.message}",
                 Toast.LENGTH_LONG
             ).show()
             return
@@ -460,6 +958,8 @@ class MainActivity : Activity() {
     }
 
     private fun updateDisplay() {
+        if (!::display.isInitialized) return
+
         val minutes = remaining / 60000
         val seconds = (remaining % 60000) / 1000
 
@@ -467,6 +967,7 @@ class MainActivity : Activity() {
     }
 
     private fun updateInterruptions() {
+        if (!::interruptionText.isInitialized) return
         interruptionText.text = "Interupsi: $interruptions"
     }
 
