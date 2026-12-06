@@ -116,28 +116,44 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun card(): LinearLayout {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(18, 15, 18, 15)
+    
+private fun card(): LinearLayout {
+    return LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(18, 15, 18, 15)
 
-            val drawable = GradientDrawable().apply {
-    shape = GradientDrawable.RECTANGLE
-    setColor(
-        if (themeIndex == 4) {
-            0xFFFFFFFF.toInt()
-        } else {
-            0x33FFFFFF
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+
+            setColor(
+                if (themeIndex == 4) {
+                    0xFFFFFFFF.toInt()
+                } else {
+                    0x33FFFFFF
+                }
+            )
+
+            cornerRadius = 24f
+
+            setStroke(
+                1,
+                if (themeIndex == 4) {
+                    0xFFD0DCEC.toInt()
+                } else {
+                    0x447CAEFF
+                }
+            )
         }
-    )
-    cornerRadius = 24f
-    setStroke(
-        1,
-        if (themeIndex == 4) {
-            0xFFD0DCEC.toInt()
-        } else {
-            0x447CAEFF
+
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            bottomMargin = 14
         }
+    }
+}
+
     )
 }
                 )
