@@ -15,7 +15,6 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
-import android.view.View
 import android.widget.*
 
 class MainActivity : Activity() {
@@ -61,12 +60,18 @@ class MainActivity : Activity() {
     )
 
     private val textColor: Int
-        get() = if (themeIndex == 4) Color.rgb(25, 38, 60)
-        else Color.WHITE
+        get() = if (themeIndex == 4) {
+            Color.rgb(25, 38, 60)
+        } else {
+            Color.WHITE
+        }
 
     private val secondaryColor: Int
-        get() = if (themeIndex == 4) Color.rgb(80, 100, 125)
-        else Color.rgb(185, 205, 235)
+        get() = if (themeIndex == 4) {
+            Color.rgb(80, 100, 125)
+        } else {
+            Color.rgb(185, 205, 235)
+        }
 
     private val monitorRunnable = object : Runnable {
         override fun run() {
@@ -74,7 +79,8 @@ class MainActivity : Activity() {
                 checkFocusStatus()
                 handler.postDelayed(this, 1000)
             }
-    
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,7 +89,8 @@ class MainActivity : Activity() {
         restoreTimer()
 
         themeIndex = getSharedPreferences(
-            "focusguard_settings", MODE_PRIVATE
+            "focusguard_settings",
+            MODE_PRIVATE
         ).getInt("theme_index", 0).coerceIn(0, 5)
 
         buildLayout()
@@ -110,51 +117,40 @@ class MainActivity : Activity() {
             textSize = size
             setTextColor(color)
             gravity = Gravity.CENTER_VERTICAL
-            if (bold) setTypeface(null, Typeface.BOLD)
+
+            if (bold) {
+                setTypeface(null, Typeface.BOLD)
+            }
+
             setPadding(5, 10, 5, 10)
         }
-    
-
-    
-private fun card(): LinearLayout {
-    return LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(18, 15, 18, 15)
-
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-
-            setColor(
-                if (themeIndex == 4) {
-                    0xFFFFFFFF.toInt()
-                } else {
-                    0x33FFFFFF
-                }
-            )
-
-            cornerRadius = 24f
-
-            setStroke(
-                1,
-                if (themeIndex == 4) {
-                    0xFFD0DCEC.toInt()
-                } else {
-                    0x447CAEFF
-                }
-            )
-        }
-
-        layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply {
-            bottomMargin = 14
-        }
     }
-}
 
-    )
-}
+    private fun card(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 15, 18, 15)
+
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+
+                setColor(
+                    if (themeIndex == 4) {
+                        0xFFFFFFFF.toInt()
+                    } else {
+                        0x33FFFFFF
+                    }
+                )
+
+                cornerRadius = 24f
+
+                setStroke(
+                    1,
+                    if (themeIndex == 4) {
+                        0xFFD0DCEC.toInt()
+                    } else {
+                        0x447CAEFF
+                    }
                 )
             }
 
@@ -175,7 +171,9 @@ private fun card(): LinearLayout {
             text = label
             setTextColor(Color.WHITE)
             textSize = 13f
-            setOnClickListener { action() }
+            setOnClickListener {
+                action()
+            }
         }
     }
 
@@ -257,7 +255,12 @@ private fun card(): LinearLayout {
         val timerCard = card()
 
         timerCard.addView(
-            makeText("WAKTU FOKUS", 14f, true, secondaryColor)
+            makeText(
+                "WAKTU FOKUS",
+                14f,
+                true,
+                secondaryColor
+            )
         )
 
         val time = makeText("25:00", 42f, true)
@@ -265,8 +268,11 @@ private fun card(): LinearLayout {
 
         timerCard.addView(
             makeText(
-                if (running) "Sesi sedang berjalan"
-                else "Siap memulai sesi belajar",
+                if (running) {
+                    "Sesi sedang berjalan"
+                } else {
+                    "Siap memulai sesi belajar"
+                },
                 13f,
                 false,
                 secondaryColor
@@ -286,7 +292,9 @@ private fun card(): LinearLayout {
 
         val stats = card()
 
-        stats.addView(makeText("RINGKASAN", 16f, true))
+        stats.addView(
+            makeText("RINGKASAN", 16f, true)
+        )
 
         stats.addView(
             makeText("Interupsi: $interruptions", 17f)
@@ -344,7 +352,12 @@ private fun card(): LinearLayout {
         val timerCard = card()
 
         timerCard.addView(
-            makeText("WAKTU TERSISA", 14f, true, secondaryColor)
+            makeText(
+                "WAKTU TERSISA",
+                14f,
+                true,
+                secondaryColor
+            )
         )
 
         display = makeText("25:00", 48f, true)
@@ -359,6 +372,7 @@ private fun card(): LinearLayout {
         choices.gravity = Gravity.CENTER
 
         listOf(25, 45, 60, 90).forEach { minutes ->
+
             val button = Button(this)
             button.text = "$minutes"
 
@@ -381,7 +395,9 @@ private fun card(): LinearLayout {
 
         timerCard.addView(
             makeButton("MULAI") {
-                if (!running && remaining > 0) startTimer()
+                if (!running && remaining > 0) {
+                    startTimer()
+                }
             }
         )
 
@@ -408,7 +424,6 @@ private fun card(): LinearLayout {
         )
 
         interruptCard.addView(interruptionText)
-
         content.addView(interruptCard)
 
         updateDisplay()
@@ -461,7 +476,7 @@ private fun card(): LinearLayout {
         info.addView(
             makeText(
                 "Jika aplikasi yang tidak diizinkan dibuka " +
-                "saat sesi berlangsung, timer akan dijeda.",
+                    "saat sesi berlangsung, timer akan dijeda.",
                 14f,
                 false,
                 secondaryColor
@@ -562,9 +577,11 @@ private fun card(): LinearLayout {
 
             val button = Button(this)
 
-            button.text =
-                if (themeIndex == index) "✓ $name"
-                else name
+            button.text = if (themeIndex == index) {
+                "✓ $name"
+            } else {
+                name
+            }
 
             button.setOnClickListener {
                 themeIndex = index
@@ -633,9 +650,11 @@ private fun card(): LinearLayout {
             button.setPadding(2, 8, 2, 8)
 
             button.setTextColor(
-                if (currentPage == index)
+                if (currentPage == index) {
                     0xFF55C8FF.toInt()
-                else secondaryColor
+                } else {
+                    secondaryColor
+                }
             )
 
             button.setOnClickListener {
@@ -686,9 +705,9 @@ private fun card(): LinearLayout {
             .getInstalledApplications(0)
             .filter {
                 it.packageName != packageName &&
-                packageManager.getLaunchIntentForPackage(
-                    it.packageName
-                ) != null
+                    packageManager.getLaunchIntentForPackage(
+                        it.packageName
+                    ) != null
             }
             .sortedBy {
                 packageManager.getApplicationLabel(it)
@@ -707,19 +726,29 @@ private fun card(): LinearLayout {
 
         AlertDialog.Builder(this)
             .setTitle("Aplikasi yang Diizinkan")
-            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+            .setMultiChoiceItems(
+                labels,
+                checked
+            ) { _, which, isChecked ->
+
                 val appPackage = apps[which].packageName
 
-                if (isChecked) selected.add(appPackage)
-                else selected.remove(appPackage)
+                if (isChecked) {
+                    selected.add(appPackage)
+                } else {
+                    selected.remove(appPackage)
+                }
             }
             .setPositiveButton("SIMPAN") { _, _ ->
+
                 allowedApps = selected
 
                 allowedApps.add("com.sec.android.app.launcher")
                 allowedApps.add("com.android.systemui")
                 allowedApps.add("com.whatsapp")
                 allowedApps.add("com.whatsapp.w4b")
+                allowedApps.add("com.google.android.documentsui")
+                allowedApps.add("com.android.documentsui")
 
                 saveAllowedApps()
 
@@ -742,7 +771,10 @@ private fun card(): LinearLayout {
         ).edit()
             .putLong("service_remaining", remaining)
             .putBoolean("service_running", running)
-            .putLong("service_end_time", if (running) endTime else 0L)
+            .putLong(
+                "service_end_time",
+                if (running) endTime else 0L
+            )
             .putInt("interruptions", interruptions)
             .putInt("selected_minutes", selectedMinutes)
             .apply()
@@ -757,11 +789,16 @@ private fun card(): LinearLayout {
         selectedMinutes = prefs.getInt("selected_minutes", 25)
         interruptions = prefs.getInt("interruptions", 0)
 
-        val wasRunning = prefs.getBoolean("service_running", false)
+        val wasRunning = prefs.getBoolean(
+            "service_running",
+            false
+        )
+
         endTime = prefs.getLong("service_end_time", 0L)
 
         remaining = if (wasRunning && endTime > 0L) {
-            (endTime - SystemClock.elapsedRealtime()).coerceAtLeast(0)
+            (endTime - SystemClock.elapsedRealtime())
+                .coerceAtLeast(0)
         } else {
             prefs.getLong(
                 "service_remaining",
@@ -788,6 +825,7 @@ private fun card(): LinearLayout {
             FocusTimerService::class.java
         ).apply {
             action = FocusTimerService.ACTION_START
+
             putExtra(
                 FocusTimerService.EXTRA_DURATION,
                 remaining
@@ -802,17 +840,20 @@ private fun card(): LinearLayout {
             }
         } catch (e: Exception) {
             running = false
+
             Toast.makeText(
                 this,
                 "Gagal menjalankan timer: ${e.message}",
                 Toast.LENGTH_LONG
             ).show()
+
             return
         }
 
         timer?.cancel()
 
         timer = object : CountDownTimer(remaining, 1000) {
+
             override fun onTick(millisUntilFinished: Long) {
                 remaining = millisUntilFinished
                 saveTimer()
@@ -822,6 +863,7 @@ private fun card(): LinearLayout {
             override fun onFinish() {
                 remaining = 0
                 running = false
+
                 saveTimer()
                 updateDisplay()
 
@@ -837,13 +879,18 @@ private fun card(): LinearLayout {
     private fun pauseTimer() {
         if (!running) return
 
-        remaining = (endTime -
-            SystemClock.elapsedRealtime()).coerceAtLeast(0)
+        remaining = (
+            endTime - SystemClock.elapsedRealtime()
+        ).coerceAtLeast(0)
 
         timer?.cancel()
         running = false
 
-        val intent = Intent(this, FocusTimerService::class.java)
+        val intent = Intent(
+            this,
+            FocusTimerService::class.java
+        )
+
         intent.action = FocusTimerService.ACTION_PAUSE
         startService(intent)
 
@@ -853,13 +900,18 @@ private fun card(): LinearLayout {
 
     private fun resetTimer() {
         timer?.cancel()
+
         running = false
         remaining = selectedMinutes * 60 * 1000L
         interruptions = 0
         interruptionHandled = false
         endTime = 0L
 
-        val intent = Intent(this, FocusTimerService::class.java)
+        val intent = Intent(
+            this,
+            FocusTimerService::class.java
+        )
+
         intent.action = FocusTimerService.ACTION_RESET
         startService(intent)
 
@@ -872,6 +924,7 @@ private fun card(): LinearLayout {
         super.onPause()
 
         activityPaused = true
+
         handler.removeCallbacks(monitorRunnable)
         handler.postDelayed(monitorRunnable, 1500)
     }
@@ -880,12 +933,14 @@ private fun card(): LinearLayout {
         super.onResume()
 
         activityPaused = false
+
         handler.removeCallbacks(monitorRunnable)
         interruptionHandled = false
 
         if (running) {
-            remaining = (endTime -
-                SystemClock.elapsedRealtime()).coerceAtLeast(0)
+            remaining = (
+                endTime - SystemClock.elapsedRealtime()
+            ).coerceAtLeast(0)
 
             if (remaining == 0L) {
                 running = false
@@ -905,6 +960,7 @@ private fun card(): LinearLayout {
         val events = usage.queryEvents(end - 8000, end)
 
         val event = UsageEvents.Event()
+
         var latestPackage: String? = null
         var latestTime = 0L
         var latestIsForeground = false
@@ -913,18 +969,24 @@ private fun card(): LinearLayout {
             events.getNextEvent(event)
 
             val isForeground =
-                event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND ||
-                event.eventType == UsageEvents.Event.ACTIVITY_RESUMED
+                event.eventType ==
+                    UsageEvents.Event.MOVE_TO_FOREGROUND ||
+                event.eventType ==
+                    UsageEvents.Event.ACTIVITY_RESUMED
 
             val isBackground =
-                event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND ||
-                event.eventType == UsageEvents.Event.ACTIVITY_PAUSED
+                event.eventType ==
+                    UsageEvents.Event.MOVE_TO_BACKGROUND ||
+                event.eventType ==
+                    UsageEvents.Event.ACTIVITY_PAUSED
 
             if (event.timeStamp >= latestTime) {
+
                 if (isForeground) {
                     latestTime = event.timeStamp
                     latestPackage = event.packageName
                     latestIsForeground = true
+
                 } else if (
                     isBackground &&
                     event.packageName == latestPackage
@@ -953,18 +1015,24 @@ private fun card(): LinearLayout {
     private fun pauseForInterruption() {
         if (!running) return
 
-        remaining = (endTime -
-            SystemClock.elapsedRealtime()).coerceAtLeast(0)
+        remaining = (
+            endTime - SystemClock.elapsedRealtime()
+        ).coerceAtLeast(0)
 
         timer?.cancel()
         running = false
 
-        val intent = Intent(this, FocusTimerService::class.java)
+        val intent = Intent(
+            this,
+            FocusTimerService::class.java
+        )
+
         intent.action = FocusTimerService.ACTION_PAUSE
         startService(intent)
 
         if (!interruptionHandled) {
             interruptions++
+
             updateInterruptions()
             interruptionHandled = true
 
@@ -985,18 +1053,25 @@ private fun card(): LinearLayout {
         val minutes = remaining / 60000
         val seconds = (remaining % 60000) / 1000
 
-        display.text = String.format("%02d:%02d", minutes, seconds)
+        display.text = String.format(
+            "%02d:%02d",
+            minutes,
+            seconds
+        )
     }
 
     private fun updateInterruptions() {
         if (!::interruptionText.isInitialized) return
+
         interruptionText.text = "Interupsi: $interruptions"
     }
 
     override fun onDestroy() {
         activityPaused = false
+
         handler.removeCallbacksAndMessages(null)
         timer?.cancel()
+
         super.onDestroy()
     }
 }
