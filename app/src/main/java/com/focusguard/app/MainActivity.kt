@@ -44,7 +44,9 @@ class MainActivity : ComponentActivity() {
 
     private var currentPage = 0
     private var themeIndex = 0
-
+private var presenceDetection: PresenceDetection? = null
+private var cameraPermissionRequested = false
+private var faceAbsent = false
     // Data sesi aktif
     private var sessionActive = false
     private var sessionId = ""
