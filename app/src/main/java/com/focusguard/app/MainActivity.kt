@@ -14,8 +14,13 @@ import android.os.SystemClock
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
 import android.widget.*
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -23,6 +28,11 @@ import java.util.Date
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+
+    // =====================================
+    // VARIABLES
+    // =====================================
+
     private val handler = Handler(Looper.getMainLooper())
 
     private var activityPaused = false
@@ -44,11 +54,11 @@ class MainActivity : ComponentActivity() {
 
     private var currentPage = 0
     private var themeIndex = 0
-private var presenceDetection: PresenceDetection? = null
-private var cameraPermissionRequested = false
-private var faceAbsent = false
+
+    private var presenceDetection: PresenceDetection? = null
+    private var faceAbsent = false
     private var pausedByPresence = false
-    // Data sesi aktif
+
     private var sessionActive = false
     private var sessionId = ""
     private var sessionStartTime = 0L
@@ -59,30 +69,6 @@ private var faceAbsent = false
         "Ocean",
         "Space",
         "Nature"
-    )
-
-    // Warna gradasi setiap tema
-    private val themeColors = arrayOf(
-        intArrayOf(
-            0xFF542B35.toInt(),
-            0xFFE77B48.toInt()
-        ),
-        intArrayOf(
-            0xFF102B24.toInt(),
-            0xFF347A50.toInt()
-        ),
-        intArrayOf(
-            0xFF092D48.toInt(),
-            0xFF087EAA.toInt()
-        ),
-        intArrayOf(
-            0xFF100D2B.toInt(),
-            0xFF49347D.toInt()
-        ),
-        intArrayOf(
-            0xFF173B36.toInt(),
-            0xFF8BAF78.toInt()
-        )
     )
 
     private val textColor: Int
@@ -107,31 +93,40 @@ private var faceAbsent = false
         }
     }
 
+    // =====================================
+    // ON CREATE
+    // =====================================
+
     override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
+        super.onCreate(savedInstanceState)
 
-    loadAllowedApps()
+        loadAllowedApps()
 
-    themeIndex = prefs.getInt(
-        "theme_index",
-        0
-    ).coerceIn(0, 4)
+        themeIndex = prefs.getInt(
+            "theme_index",
+            0
+        ).coerceIn(0, 4)
 
-    restoreTimer()
+        restoreTimer()
 
-    buildLayout()
-    showPage(0)
+        buildLayout()
+        showPage(0)
 
-    if (android.os.Build.VERSION.SDK_INT >= 23 &&
-        checkSelfPermission(android.Manifest.permission.CAMERA) !=
-        android.content.pm.PackageManager.PERMISSION_GRANTED
-    ) {
-        requestPermissions(
-            arrayOf(android.Manifest.permission.CAMERA),
-            200
-        )
+        requestCameraPermissionIfNeeded()
     }
-}
+
+    private fun requestCameraPermissionIfNeeded() {
+        if (
+            Build.VERSION.SDK_INT >= 23 &&
+            checkSelfPermission(Manifest.permission.CAMERA) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.CAMERA),
+                200
+            )
+        }
+    }
 
     // =====================================
     // INTERFACE
@@ -166,28 +161,26 @@ private var faceAbsent = false
         }
     }
 
-    
-private fun card(): LinearLayout {
-    return LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(16, 13, 16, 13)
+    private fun card(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(16, 13, 16, 13)
 
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            setColor(0x33FFFFFF.toInt())
-            cornerRadius = 22f
-            setStroke(1, 0x55FFFFFF.toInt())
-        }
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(0x33FFFFFF)
+                cornerRadius = 22f
+                setStroke(1, 0x55FFFFFF)
+            }
 
-        layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply {
-            bottomMargin = 12
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = 12
+            }
         }
     }
-}
-
 
     private fun makeButton(
         label: String,
@@ -203,33 +196,39 @@ private fun card(): LinearLayout {
         }
     }
 
-    
-val backgroundIds = intArrayOf(
-    R.drawable.quality_restoration_20261206125450732, // Sunset
-    R.drawable.quality_restoration_20261206130111118, // Forest
-    R.drawable.ocean, // Ocean
-    R.drawable.quality_restoration_20261206125906560, // Space
-    R.drawable.quality_restoration_20261206130050095  // Nature
-)
+    // =====================================
+    // PAGE CONTROLLER
+    // =====================================
 
-val backgroundImage = resources.getDrawable(
-    backgroundIds[themeIndex],
-    theme
-)
+    private fun showPage(page: Int) {
+        currentPage = page
+        root.removeAllViews()
 
-val darkOverlay = android.graphics.drawable.ColorDrawable(
-    Color.argb(105, 0, 0, 0)
-)
+        val backgroundIds = intArrayOf(
+            R.drawable.quality_restoration_20261206125450732,
+            R.drawable.quality_restoration_20261206130111118,
+            R.drawable.ocean,
+            R.drawable.quality_restoration_20261206125906560,
+            R.drawable.quality_restoration_20261206130050095
+        )
 
-val backgroundLayers = android.graphics.drawable.LayerDrawable(
-    arrayOf(backgroundImage, darkOverlay)
-)
+        val backgroundImage = resources.getDrawable(
+            backgroundIds[themeIndex],
+            theme
+        )
 
-backgroundLayers.setLayerGravity(0, Gravity.FILL)
-backgroundLayers.setLayerGravity(1, Gravity.FILL)
+        val darkOverlay = ColorDrawable(
+            Color.argb(105, 0, 0, 0)
+        )
 
-root.background = backgroundLayers
+        val backgroundLayers = LayerDrawable(
+            arrayOf(backgroundImage, darkOverlay)
+        )
 
+        backgroundLayers.setLayerGravity(0, Gravity.FILL)
+        backgroundLayers.setLayerGravity(1, Gravity.FILL)
+
+        root.background = backgroundLayers
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -413,12 +412,13 @@ root.background = backgroundLayers
             makeText("PILIH DURASI (MENIT)", 14f, true)
         )
 
-        val choices = LinearLayout(this)
-        choices.gravity = Gravity.CENTER
+        val choices = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+        }
 
         listOf(25, 45, 60, 90).forEach { minutes ->
-
             val button = Button(this)
+
             button.text = "$minutes"
 
             button.setOnClickListener {
@@ -474,38 +474,38 @@ root.background = backgroundLayers
         interruptCard.addView(interruptionText)
         content.addView(interruptCard)
 
-   val presenceCard = card()
+        val presenceCard = card()
 
-presenceCard.addView(
-    makeText("SMART PRESENCE", 16f, true)
-)
+        presenceCard.addView(
+            makeText("SMART PRESENCE", 16f, true)
+        )
 
-presenceCard.addView(
-    makeText(
-        "Jeda timer otomatis jika wajah tidak terdeteksi selama 30 detik.",
-        13f,
-        false,
-        secondaryColor
-    )
-)
+        presenceCard.addView(
+            makeText(
+                "Jeda timer otomatis jika wajah tidak terdeteksi selama 30 detik.",
+                13f,
+                false,
+                secondaryColor
+            )
+        )
 
-presenceCard.addView(
-    makeButton("AKTIFKAN SMART PRESENCE") {
-        startPresenceDetection()
+        presenceCard.addView(
+            makeButton("AKTIFKAN SMART PRESENCE") {
+                startPresenceDetection()
+            }
+        )
+
+        presenceCard.addView(
+            makeButton("MATIKAN SMART PRESENCE") {
+                stopPresenceDetection()
+            }
+        )
+
+        content.addView(presenceCard)
+
+        updateDisplay()
+        updateInterruptions()
     }
-)
-
-presenceCard.addView(
-    makeButton("MATIKAN SMART PRESENCE") {
-        stopPresenceDetection()
-    }
-)
-
-content.addView(presenceCard)
-
-updateDisplay()
-updateInterruptions()
-}
 
     // =====================================
     // APP CONTROL
@@ -556,8 +556,7 @@ updateInterruptions()
 
         info.addView(
             makeText(
-                "Jika aplikasi yang tidak diizinkan dibuka " +
-                    "saat sesi berlangsung, timer akan dijeda.",
+                "Jika aplikasi yang tidak diizinkan dibuka saat sesi berlangsung, timer akan dijeda.",
                 14f,
                 false,
                 secondaryColor
@@ -568,7 +567,7 @@ updateInterruptions()
     }
 
     // =====================================
-    // STATISTIK
+    // STATISTICS
     // =====================================
 
     private fun showStatistics() {
@@ -615,10 +614,7 @@ updateInterruptions()
         )
 
         statsCard.addView(
-            makeText(
-                "Jumlah sesi: $sessions",
-                17f
-            )
+            makeText("Jumlah sesi: $sessions", 17f)
         )
 
         statsCard.addView(
@@ -663,7 +659,7 @@ updateInterruptions()
     }
 
     // =====================================
-    // RIWAYAT
+    // HISTORY
     // =====================================
 
     private fun showHistory() {
@@ -686,11 +682,7 @@ updateInterruptions()
             val emptyCard = card()
 
             emptyCard.addView(
-                makeText(
-                    "Belum ada riwayat belajar.",
-                    16f,
-                    true
-                )
+                makeText("Belum ada riwayat belajar.", 16f, true)
             )
 
             emptyCard.addView(
@@ -738,10 +730,7 @@ updateInterruptions()
             )
 
             historyCard.addView(
-                makeText(
-                    "Interupsi: $breaks kali",
-                    14f
-                )
+                makeText("Interupsi: $breaks kali", 14f)
             )
 
             historyCard.addView(
@@ -762,7 +751,7 @@ updateInterruptions()
     }
 
     // =====================================
-    // PENGATURAN TEMA
+    // SETTINGS
     // =====================================
 
     private fun showSettings() {
@@ -786,7 +775,6 @@ updateInterruptions()
         )
 
         themeNames.forEachIndexed { index, name ->
-
             val button = Button(this)
 
             button.text = if (themeIndex == index) {
@@ -835,7 +823,7 @@ updateInterruptions()
     }
 
     // =====================================
-    // NAVIGASI
+    // NAVIGATION
     // =====================================
 
     private fun showNavigation() {
@@ -856,7 +844,6 @@ updateInterruptions()
         )
 
         names.forEachIndexed { index, name ->
-
             val button = TextView(this)
 
             button.text = name
@@ -878,10 +865,7 @@ updateInterruptions()
 
             nav.addView(
                 button,
-                LinearLayout.LayoutParams(
-                    68,
-                    58
-                )
+                LinearLayout.LayoutParams(68, 58)
             )
         }
 
@@ -897,7 +881,7 @@ updateInterruptions()
     }
 
     // =====================================
-    // PENYIMPANAN APLIKASI YANG DIIZINKAN
+    // ALLOWED APPS
     // =====================================
 
     private fun loadAllowedApps() {
@@ -920,10 +904,7 @@ updateInterruptions()
 
     private fun saveAllowedApps() {
         prefs.edit()
-            .putStringSet(
-                "allowed_apps",
-                allowedApps.toSet()
-            )
+            .putStringSet("allowed_apps", allowedApps.toSet())
             .apply()
     }
 
@@ -932,9 +913,9 @@ updateInterruptions()
             .getInstalledApplications(0)
             .filter {
                 it.packageName != packageName &&
-                    packageManager.getLaunchIntentForPackage(
-                        it.packageName
-                    ) != null
+                packageManager.getLaunchIntentForPackage(
+                    it.packageName
+                ) != null
             }
             .sortedBy {
                 packageManager.getApplicationLabel(it)
@@ -957,7 +938,6 @@ updateInterruptions()
                 labels,
                 checked
             ) { _, which, isChecked ->
-
                 val appPackage = apps[which].packageName
 
                 if (isChecked) {
@@ -967,7 +947,6 @@ updateInterruptions()
                 }
             }
             .setPositiveButton("SIMPAN") { _, _ ->
-
                 allowedApps = selected
 
                 allowedApps.add("com.sec.android.app.launcher")
@@ -992,7 +971,7 @@ updateInterruptions()
     }
 
     // =====================================
-    // RIWAYAT SESSION STORAGE
+    // HISTORY STORAGE
     // =====================================
 
     private fun getHistory(): JSONArray {
@@ -1115,7 +1094,7 @@ updateInterruptions()
         selectedMinutes = prefs.getInt(
             "selected_minutes",
             25
-        )
+        ).coerceIn(1, 90)
 
         interruptions = prefs.getInt(
             "interruptions",
@@ -1165,7 +1144,6 @@ updateInterruptions()
                 return
             }
 
-            // Kemungkinan perangkat sempat dimatikan/restart
             remaining = remaining.coerceIn(0L, maxDuration)
             running = false
 
@@ -1185,7 +1163,7 @@ updateInterruptions()
     }
 
     // =====================================
-    // MULAI TIMER
+    // START TIMER
     // =====================================
 
     private fun startTimer() {
@@ -1200,7 +1178,6 @@ updateInterruptions()
         }
 
         running = true
-
         endTime = SystemClock.elapsedRealtime() + remaining
 
         saveTimer()
@@ -1218,7 +1195,7 @@ updateInterruptions()
         }
 
         try {
-            if (android.os.Build.VERSION.SDK_INT >= 26) {
+            if (Build.VERSION.SDK_INT >= 26) {
                 startForegroundService(serviceIntent)
             } else {
                 startService(serviceIntent)
@@ -1270,7 +1247,7 @@ updateInterruptions()
     }
 
     // =====================================
-    // PAUSE
+    // PAUSE TIMER
     // =====================================
 
     private fun pauseTimer() {
@@ -1286,9 +1263,10 @@ updateInterruptions()
         val intent = Intent(
             this,
             FocusTimerService::class.java
-        )
+        ).apply {
+            action = FocusTimerService.ACTION_PAUSE
+        }
 
-        intent.action = FocusTimerService.ACTION_PAUSE
         startService(intent)
 
         saveSessionRecord("Terjeda")
@@ -1299,7 +1277,7 @@ updateInterruptions()
     }
 
     // =====================================
-    // RESET
+    // RESET TIMER
     // =====================================
 
     private fun resetTimer() {
@@ -1322,9 +1300,10 @@ updateInterruptions()
         val intent = Intent(
             this,
             FocusTimerService::class.java
-        )
+        ).apply {
+            action = FocusTimerService.ACTION_RESET
+        }
 
-        intent.action = FocusTimerService.ACTION_RESET
         startService(intent)
 
         saveTimer()
@@ -1334,7 +1313,7 @@ updateInterruptions()
     }
 
     // =====================================
-    // MONITOR APLIKASI
+    // APP MONITOR
     // =====================================
 
     override fun onPause() {
@@ -1374,7 +1353,7 @@ updateInterruptions()
 
     private fun checkFocusStatus() {
         val usage = getSystemService(USAGE_STATS_SERVICE)
-                as UsageStatsManager
+            as UsageStatsManager
 
         val end = System.currentTimeMillis()
         val events = usage.queryEvents(end - 8000, end)
@@ -1431,7 +1410,7 @@ updateInterruptions()
     }
 
     // =====================================
-    // INTERUPSI
+    // INTERRUPTION
     // =====================================
 
     private fun pauseForInterruption() {
@@ -1447,9 +1426,10 @@ updateInterruptions()
         val intent = Intent(
             this,
             FocusTimerService::class.java
-        )
+        ).apply {
+            action = FocusTimerService.ACTION_PAUSE
+        }
 
-        intent.action = FocusTimerService.ACTION_PAUSE
         startService(intent)
 
         if (!interruptionHandled) {
@@ -1471,7 +1451,7 @@ updateInterruptions()
     }
 
     // =====================================
-    // UPDATE TAMPILAN
+    // UPDATE DISPLAY
     // =====================================
 
     private fun updateDisplay() {
@@ -1493,74 +1473,88 @@ updateInterruptions()
 
         interruptionText.text = "Interupsi: $interruptions"
     }
-private fun startPresenceDetection() {
-    if (!running) {
-        Toast.makeText(
-            this,
-            "Mulai timer belajar terlebih dahulu.",
-            Toast.LENGTH_SHORT
-        ).show()
-        return
-    }
 
-    if (checkSelfPermission(android.Manifest.permission.CAMERA) !=
-        android.content.pm.PackageManager.PERMISSION_GRANTED
-    ) {
-        requestPermissions(
-            arrayOf(android.Manifest.permission.CAMERA),
-            200
-        )
-        return
-    }
+    // =====================================
+    // SMART PRESENCE
+    // =====================================
 
-    presenceDetection?.release()
-
-    presenceDetection = PresenceDetection(this) { present ->
-
-        if (!present && running) {
-            pausedByPresence = true
-            pauseTimer()
-
+    private fun startPresenceDetection() {
+        if (!running) {
             Toast.makeText(
                 this,
-                "Timer dijeda: wajah tidak terdeteksi.",
-                Toast.LENGTH_LONG
+                "Mulai timer belajar terlebih dahulu.",
+                Toast.LENGTH_SHORT
             ).show()
+            return
         }
 
-        if (present && pausedByPresence) {
-            AlertDialog.Builder(this)
-                .setTitle("Wajah terdeteksi")
-                .setMessage("Apakah kamu ingin melanjutkan sesi belajar?")
-                .setPositiveButton("LANJUTKAN") { _, _ ->
-                    pausedByPresence = false
-                    startTimer()
-                }
-                .setNegativeButton("NANTI", null)
-                .show()
+        if (
+            checkSelfPermission(Manifest.permission.CAMERA) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.CAMERA),
+                200
+            )
+            return
         }
+
+        presenceDetection?.release()
+
+        presenceDetection = PresenceDetection(this) { present ->
+
+            if (!present && running) {
+                faceAbsent = true
+                pausedByPresence = true
+
+                pauseTimer()
+
+                Toast.makeText(
+                    this,
+                    "Timer dijeda: wajah tidak terdeteksi.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+
+            if (present && pausedByPresence) {
+                faceAbsent = false
+
+                AlertDialog.Builder(this)
+                    .setTitle("Wajah terdeteksi")
+                    .setMessage(
+                        "Apakah kamu ingin melanjutkan sesi belajar?"
+                    )
+                    .setPositiveButton("LANJUTKAN") { _, _ ->
+                        pausedByPresence = false
+                        startTimer()
+                    }
+                    .setNegativeButton("NANTI", null)
+                    .show()
+            }
+        }
+
+        presenceDetection?.start(this)
+
+        Toast.makeText(
+            this,
+            "Smart Presence diaktifkan.",
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
-    presenceDetection?.start(this)
+    private fun stopPresenceDetection() {
+        presenceDetection?.release()
+        presenceDetection = null
 
-    Toast.makeText(
-        this,
-        "Smart Presence diaktifkan.",
-        Toast.LENGTH_SHORT
-    ).show()
-}
+        faceAbsent = false
+        pausedByPresence = false
 
-private fun stopPresenceDetection() {
-    presenceDetection?.release()
-    presenceDetection = null
-
-    Toast.makeText(
-        this,
-        "Smart Presence dimatikan.",
-        Toast.LENGTH_SHORT
-    ).show()
-}
-
+        Toast.makeText(
+            this,
+            "Smart Presence dimatikan.",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
 
     // =====================================
     // DESTROY
@@ -1576,6 +1570,9 @@ private fun stopPresenceDetection() {
         if (sessionActive && !running) {
             saveSessionRecord("Terjeda")
         }
+
+        presenceDetection?.release()
+        presenceDetection = null
 
         super.onDestroy()
     }
