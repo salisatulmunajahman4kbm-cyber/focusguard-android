@@ -2,6 +2,7 @@
 package com.focusguard.app
 
 import androidx.activity.ComponentActivity
+import androidx.core.view.WindowCompat
 import android.app.AlertDialog
 import android.app.usage.UsageStatsManager
 import android.app.usage.UsageEvents
@@ -122,6 +123,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Hindari konten aplikasi tertutup status bar/navigation bar pada Android baru.
+        WindowCompat.setDecorFitsSystemWindows(window, true)
+
         loadAllowedApps()
 
         themeIndex = prefs.getInt(
@@ -132,7 +136,8 @@ class MainActivity : ComponentActivity() {
         restoreTimer()
 
         buildLayout()
-        showPage(0)
+        // Buka halaman Timer agar tampilan awal sesuai desain preview.
+        showPage(1)
 
         requestCameraPermissionIfNeeded()
     }
@@ -224,6 +229,7 @@ class MainActivity : ComponentActivity() {
             setTextColor(textColor)
             setPadding(12, 10, 12, 10)
             minHeight = 52
+            backgroundTintList = null
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 setColor(fillColor)
@@ -464,6 +470,7 @@ class MainActivity : ComponentActivity() {
             button.setTextColor(themeButtonText)
             button.minHeight = 52
             button.setPadding(4, 4, 4, 4)
+            button.backgroundTintList = null
             button.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 setColor(if (selected) themeAccent else themePrimary)
@@ -836,6 +843,7 @@ class MainActivity : ComponentActivity() {
 
             button.isAllCaps = false
             button.setTextColor(if (index == 4) Color.rgb(25, 55, 20) else Color.WHITE)
+            button.backgroundTintList = null
             button.background = GradientDrawable().apply {
                 setColor(when (index) {
                     0 -> Color.rgb(232, 105, 18)
