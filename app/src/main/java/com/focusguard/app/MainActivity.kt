@@ -664,74 +664,245 @@ class MainActivity : ComponentActivity() {
     // =====================================
 
     private fun showStatistics() {
-        content.addView(
-            makeText("Statistik Belajar", 25f, true)
+    private fun showStatistics() {
+    content.addView(makeText("Statistik Belajar", 25f, true))
+    content.addView(
+        makeText(
+            "Pantau perkembangan fokus belajarmu.",
+            13f,
+            false,
+            secondaryColor
         )
+    )
+
+    val periods = arrayOf("7 Hari", "Sebulan", "Setahun")
+
+    val filterBar = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+    }
+
+    val statsContainer = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+    }
+
+    fun renderStatistics(period: String) {
+        statsContainer.removeAllViews()
 
         val history = getHistory()
+        val calendar = java.util.Calendar.getInstance()
 
-        var totalTime = 0L
-        var totalInterruptions = 0
-        var longest = 0L
+        val daily = period != "Setahun"
+        val count = when (period) {
+            "7 Hari" -> 7
+            "Sebulan" -> 30
+            else -> 12
+        }
+
+        val keyFormat = SimpleDateFormat(
+            if (daily) "yyyy-MM-dd" else "yyyy-MM",
+            Locale.getDefault()
+        )
+
+        val labelFormat = SimpleDateFormat(
+            if (period == "Setahun") "MMM yy"
+            else if (period == "Sebulan") "dd/MM" else "EEE",
+            Locale("id", "ID")
+        )
+
+        calendar.set(java.util.Calendar.HOUR_OF_DAY, 0)
+        calendar.set(java.util.Calendar.MINUTE, 0)
+        calendar.set(java.util.Calendar.SECOND, 0)
+        calendar.set(java.util.Calendar.MILLISECOND, 0)
+
+        if (period == "Setahun") {
+            calendar.set(java.util.Calendar.DAY_OF_MONTH, 1)
+        }
+
+        val buckets = mutableListOf<Pair<String, String>>()
+
+        for (i in count - 1 downTo 0) {
+            val date = calendar.clone() as java.util.Calendar
+
+            if (period == "Setahun") {
+                date.add(java.util.Calendar.MONTH, -i)
+            } else {
+                date.add(java.util.Calendar.DAY_OF_MONTH, -i)
+            }
+
+            buckets.add(
+                Pair(
+                    keyFormat.format(date.time),
+                    labelFormat.format(date.time)
+                )
+            )
+        }
+
+        val timeData = mutableMapOf<String, Long>()
+        val sessionData = mutableMapOf<String, Long>()
+
+        buckets.forEach {
+            timeData[it.first] = 0L
+            sessionData[it.first] = 0L
+        }
+
+        val parser = SimpleDateFormat(
+            "dd MMMM yyyy",
+            Locale("id", "ID")
+        )
 
         for (i in 0 until history.length()) {
             val item = history.optJSONObject(i) ?: continue
 
-            val duration = item.optLong("duration", 0L)
-            val breaks = item.optInt("interruptions", 0)
+            val dateText = item.optString("date", "")
+            val date = try {
+                parser.parse(dateText)
+            } catch (e: Exception) {
+                null
+            } ?: continue
 
-            totalTime += duration
-            totalInterruptions += breaks
+            val key = keyFormat.format(date)
 
-            if (duration > longest) {
-                longest = duration
+            if (timeData.containsKey(key)) {
+                timeData[key] =
+                    (timeData[key] ?: 0L) +
+                    item.optLong("duration", 0L).coerceAtLeast(0L)
+
+                sessionData[key] =
+                    (sessionData[key] ?: 0L) + 1L
             }
         }
 
-        val sessions = history.length()
-
-        val average = if (sessions > 0) {
-            totalTime / sessions
+        val totalTime = timeData.values.sum()
+        val totalSessions = sessionData.values.sum()
+        val average = if (totalSessions > 0) {
+            totalTime / totalSessions
         } else {
             0L
         }
 
-        val statsCard = card()
+        // RINGKASAN
+        val summary = card()
 
-        statsCard.addView(
-            makeText("TOTAL WAKTU BELAJAR", 14f, true, secondaryColor)
+        summary.addView(
+            makeText("TOTAL WAKTU FOKUS", 13f, true, secondaryColor)
         )
 
-        statsCard.addView(
+        summary.addView(
             makeText(formatDuration(totalTime), 29f, true)
         )
 
-        statsCard.addView(
-            makeText("Jumlah sesi: $sessions", 17f)
+        summary.addView(
+            makeText("Jumlah sesi: $totalSessions", 15f)
         )
 
-        statsCard.addView(
+        summary.addView(
             makeText(
-                "Rata-rata durasi: ${formatDuration(average)}",
-                16f
+                "Rata-rata per sesi: ${formatDuration(average)}",
+                14f,
+                false,
+                secondaryColor
             )
         )
 
-        statsCard.addView(
-            makeText(
-                "Jumlah interupsi: $totalInterruptions",
-                16f
+        statsContainer.addView(summary)
+
+        // GRAFIK
+        fun addChart(
+            title: String,
+            data: Map<String, Long>,
+            isTime: Boolean
+        ) {
+            val chartCard = card()
+
+            chartCard.addView(
+                makeText(title, 16f, true)
             )
+
+            val maximum = (data.values.maxOrNull() ?: 0L)
+                .coerceAtLeast(1L)
+
+            buckets.forEach { bucket ->
+                val value = data[bucket.first] ?: 0L
+
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, 7, 0, 7)
+                }
+
+                val label = makeText(
+                    bucket.second,
+                    11f,
+                    false,
+                    secondaryColor
+                )
+
+                row.addView(
+                    label,
+                    LinearLayout.LayoutParams(65, 42)
+                )
+
+                val progress = ProgressBar(
+                    this,
+                    null,
+                    android.R.attr.progressBarStyleHorizontal
+                ).apply {
+                    max = 1000
+                    progress = (
+                        value.toDouble() / maximum * 1000
+                    ).toInt().coerceIn(0, 1000)
+
+                    progressTintList =
+                        android.content.res.ColorStateList.valueOf(themeAccent)
+
+                    progressBackgroundTintList =
+                        android.content.res.ColorStateList.valueOf(0x44FFFFFF)
+                }
+
+                row.addView(
+                    progress,
+                    LinearLayout.LayoutParams(
+                        0,
+                        12,
+                        1f
+                    )
+                )
+
+                val valueText = if (isTime) {
+                    formatDuration(value)
+                } else {
+                    "$value sesi"
+                }
+
+                row.addView(
+                    makeText(
+                        valueText,
+                        10f,
+                        true
+                    ),
+                    LinearLayout.LayoutParams(65, 42).apply {
+                        leftMargin = 5
+                    }
+                )
+
+                chartCard.addView(row)
+            }
+
+            statsContainer.addView(chartCard)
+        }
+
+        addChart(
+            "WAKTU BELAJAR",
+            timeData,
+            true
         )
 
-        statsCard.addView(
-            makeText(
-                "Rekor belajar terlama: ${formatDuration(longest)}",
-                16f
-            )
+        addChart(
+            "JUMLAH SESI BELAJAR",
+            sessionData,
+            false
         )
-
-        content.addView(statsCard)
 
         val note = card()
 
@@ -741,16 +912,32 @@ class MainActivity : ComponentActivity() {
 
         note.addView(
             makeText(
-                "Setiap sesi belajar adalah langkah menuju tujuanmu.",
-                14f,
+                "Terus tingkatkan kebiasaan belajar setiap hari!",
+                13f,
                 false,
                 secondaryColor
             )
         )
 
-        content.addView(note)
+        statsContainer.addView(note)
     }
 
+    periods.forEach { period ->
+        filterBar.addView(
+            makeButton(period) {
+                renderStatistics(period)
+            },
+            LinearLayout.LayoutParams(0, 55, 1f).apply {
+                setMargins(3, 5, 3, 8)
+            }
+        )
+    }
+
+    content.addView(filterBar)
+    content.addView(statsContainer)
+
+    renderStatistics("7 Hari")
+}
     // =====================================
     // HISTORY
     // =====================================
