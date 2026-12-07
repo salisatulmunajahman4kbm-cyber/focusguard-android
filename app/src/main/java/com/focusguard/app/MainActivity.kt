@@ -74,15 +74,19 @@ class MainActivity : ComponentActivity() {
     private val textColor: Int
         get() = Color.WHITE
 
-    private val secondaryColor: Int
-    
+    private val textColor: Int
+    get() = Color.WHITE
+
+private val secondaryColor: Int
+    get() = Color.rgb(210, 225, 240)
+
 private val themePrimary: Int
     get() = when (themeIndex) {
-        0 -> Color.rgb(232, 137, 50)   // Sunset
-        1 -> Color.rgb(36, 91, 54)     // Forest
-        2 -> Color.rgb(8, 125, 181)    // Ocean
-        3 -> Color.rgb(91, 57, 145)    // Space
-        else -> Color.rgb(142, 189, 101) // Nature
+        0 -> Color.rgb(232, 137, 50)
+        1 -> Color.rgb(36, 91, 54)
+        2 -> Color.rgb(8, 125, 181)
+        3 -> Color.rgb(91, 57, 145)
+        else -> Color.rgb(142, 189, 101)
     }
 
 private val themeAccent: Int
@@ -100,9 +104,6 @@ private val themeButtonText: Int
     } else {
         Color.WHITE
     }
-
-        get() = Color.rgb(210, 225, 240)
-
     private val prefs by lazy {
         getSharedPreferences(
             "focusguard_settings",
@@ -497,25 +498,7 @@ listOf(25, 45, 60, 90).forEach { minutes ->
     )
 }
 
-            val button = Button(this)
-
-            button.text = "$minutes"
-
-            button.setOnClickListener {
-                if (!running && !sessionActive) {
-                    selectedMinutes = minutes
-                    remaining = minutes * 60 * 1000L
-                    saveTimer()
-                    updateDisplay()
-                }
-            }
-
-            choices.addView(
-                button,
-                LinearLayout.LayoutParams(0, 55, 1f)
-            )
-        }
-
+            
         timerCard.addView(choices)
 
         timerCard.addView(
