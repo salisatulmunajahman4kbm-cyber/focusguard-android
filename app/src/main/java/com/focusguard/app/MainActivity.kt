@@ -518,7 +518,7 @@ subjectInput = EditText(this).apply {
     setHintTextColor(secondaryColor)
     setPadding(16, 12, 16, 12)
     background = GradientDrawable().apply {
-        setColor(themeCard)
+        setColor(0x33FFFFFF)
         cornerRadius = 14f
         setStroke(2, themeAccent)
     }
