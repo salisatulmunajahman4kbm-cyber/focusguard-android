@@ -75,6 +75,32 @@ class MainActivity : ComponentActivity() {
         get() = Color.WHITE
 
     private val secondaryColor: Int
+    
+private val themePrimary: Int
+    get() = when (themeIndex) {
+        0 -> Color.rgb(232, 137, 50)   // Sunset
+        1 -> Color.rgb(36, 91, 54)     // Forest
+        2 -> Color.rgb(8, 125, 181)    // Ocean
+        3 -> Color.rgb(91, 57, 145)    // Space
+        else -> Color.rgb(142, 189, 101) // Nature
+    }
+
+private val themeAccent: Int
+    get() = when (themeIndex) {
+        0 -> Color.rgb(255, 205, 105)
+        1 -> Color.rgb(151, 205, 151)
+        2 -> Color.rgb(128, 222, 234)
+        3 -> Color.rgb(190, 155, 255)
+        else -> Color.rgb(210, 235, 160)
+    }
+
+private val themeButtonText: Int
+    get() = if (themeIndex == 4) {
+        Color.rgb(25, 55, 25)
+    } else {
+        Color.WHITE
+    }
+
         get() = Color.rgb(210, 225, 240)
 
     private val prefs by lazy {
