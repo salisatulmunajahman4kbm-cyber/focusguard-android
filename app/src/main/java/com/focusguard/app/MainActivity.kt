@@ -1160,7 +1160,7 @@ private fun showNavigation() {
         )
 
         val record = JSONObject().apply {
-    put("id", sessionId)
+   put("subject", studySubject)
     put("startedAt", sessionStartTime)
             put(
                 "date",
