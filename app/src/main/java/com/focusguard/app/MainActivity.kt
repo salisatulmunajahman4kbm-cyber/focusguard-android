@@ -214,13 +214,9 @@ class MainActivity : ComponentActivity() {
         label: String,
         action: () -> Unit
     ): Button {
-        val isPrimaryAction = label.contains("MULAI") || label.contains("LANJUTKAN")
-        val fillColor = if (isPrimaryAction) themeAccent else themePrimary
-        val textColor = if (themeIndex == 4 && isPrimaryAction) {
-            Color.rgb(25, 55, 20)
-        } else {
-            Color.WHITE
-        }
+        // Semua tombol aksi memakai warna dasar tema yang sama.
+        val fillColor = themePrimary
+        val textColor = themeButtonText
 
         return Button(this).apply {
             text = label
@@ -473,7 +469,7 @@ class MainActivity : ComponentActivity() {
             button.backgroundTintList = null
             button.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                setColor(if (selected) themeAccent else themePrimary)
+                setColor(themePrimary)
                 cornerRadius = 14f
                 setStroke(2, themeAccent)
             }
