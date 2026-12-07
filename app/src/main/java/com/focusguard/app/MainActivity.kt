@@ -1,26 +1,26 @@
 
 package com.focusguard.app
 
-import androidx.activity.ComponentActivity
+import android.Manifest
 import android.app.AlertDialog
-import android.app.usage.UsageStatsManager
 import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.content.Intent
-import android.os.Bundle
-import android.os.CountDownTimer
-import android.os.Handler
-import android.os.Looper
-import android.os.SystemClock
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.LayerDrawable
+import android.os.Build
+import android.os.Bundle
+import android.os.CountDownTimer
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.widget.*
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
+import androidx.activity.ComponentActivity
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -29,39 +29,39 @@ import java.util.Locale
 
 class MainActivity : ComponentActivity() {
 
-    // =====================================
-    // VARIABLES
-    // =====================================
+    private val prefs by lazy {
+        getSharedPreferences("focusguard_settings", MODE_PRIVATE)
+    }
 
     private val handler = Handler(Looper.getMainLooper())
-
-    private var activityPaused = false
-    private var interruptionHandled = false
 
     private var timer: CountDownTimer? = null
     private var remaining = 25 * 60 * 1000L
     private var selectedMinutes = 25
     private var running = false
+    private var sessionActive = false
     private var interruptions = 0
     private var endTime = 0L
 
-    private var allowedApps: MutableSet<String> = mutableSetOf()
+    private var sessionId = ""
+    private var sessionStartTime = 0L
+
+    private var activityPaused = false
+    private var interruptionHandled = false
+
+    private var allowedApps = mutableSetOf<String>()
+
+    private var themeIndex = 0
+    private var currentPage = 0
+
+    private var presenceDetection: PresenceDetection? = null
+    private var pausedByPresence = false
+    private var faceAbsent = false
 
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
     private lateinit var display: TextView
     private lateinit var interruptionText: TextView
-
-    private var currentPage = 0
-    private var themeIndex = 0
-
-    private var presenceDetection: PresenceDetection? = null
-    private var faceAbsent = false
-    private var pausedByPresence = false
-
-    private var sessionActive = false
-    private var sessionId = ""
-    private var sessionStartTime = 0L
 
     private val themeNames = arrayOf(
         "Sunset",
@@ -71,45 +71,33 @@ class MainActivity : ComponentActivity() {
         "Nature"
     )
 
-    private val textColor: Int
-        get() = Color.WHITE
+    private val themePrimary: Int
+        get() = when (themeIndex) {
+            0 -> Color.rgb(232, 137, 50)
+            1 -> Color.rgb(36, 91, 54)
+            2 -> Color.rgb(8, 125, 181)
+            3 -> Color.rgb(91, 57, 145)
+            else -> Color.rgb(142, 189, 101)
+        }
 
-    private val textColor: Int
-    get() = Color.WHITE
+    private val themeAccent: Int
+        get() = when (themeIndex) {
+            0 -> Color.rgb(255, 205, 105)
+            1 -> Color.rgb(151, 205, 151)
+            2 -> Color.rgb(128, 222, 234)
+            3 -> Color.rgb(190, 155, 255)
+            else -> Color.rgb(210, 235, 160)
+        }
 
-private val secondaryColor: Int
-    get() = Color.rgb(210, 225, 240)
+    private val themeButtonText: Int
+        get() = if (themeIndex == 4) {
+            Color.rgb(25, 55, 25)
+        } else {
+            Color.WHITE
+        }
 
-private val themePrimary: Int
-    get() = when (themeIndex) {
-        0 -> Color.rgb(232, 137, 50)
-        1 -> Color.rgb(36, 91, 54)
-        2 -> Color.rgb(8, 125, 181)
-        3 -> Color.rgb(91, 57, 145)
-        else -> Color.rgb(142, 189, 101)
-    }
-
-private val themeAccent: Int
-    get() = when (themeIndex) {
-        0 -> Color.rgb(255, 205, 105)
-        1 -> Color.rgb(151, 205, 151)
-        2 -> Color.rgb(128, 222, 234)
-        3 -> Color.rgb(190, 155, 255)
-        else -> Color.rgb(210, 235, 160)
-    }
-
-private val themeButtonText: Int
-    get() = if (themeIndex == 4) {
-        Color.rgb(25, 55, 25)
-    } else {
-        Color.WHITE
-    }
-    private val prefs by lazy {
-        getSharedPreferences(
-            "focusguard_settings",
-            MODE_PRIVATE
-        )
-    }
+    private val secondaryColor: Int
+        get() = Color.rgb(220, 230, 240)
 
     private val monitorRunnable = object : Runnable {
         override fun run() {
@@ -127,13 +115,9 @@ private val themeButtonText: Int
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        themeIndex = prefs.getInt("theme_index", 0).coerceIn(0, 4)
+
         loadAllowedApps()
-
-        themeIndex = prefs.getInt(
-            "theme_index",
-            0
-        ).coerceIn(0, 4)
-
         restoreTimer()
 
         buildLayout()
@@ -156,13 +140,13 @@ private val themeButtonText: Int
     }
 
     // =====================================
-    // INTERFACE
+    // THEME AND UI
     // =====================================
 
     private fun buildLayout() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(16, 12, 16, 0)
+            setPadding(12, 10, 12, 0)
         }
 
         setContentView(root)
@@ -172,32 +156,31 @@ private val themeButtonText: Int
         value: String,
         size: Float,
         bold: Boolean = false,
-        color: Int = textColor
+        color: Int = Color.WHITE
     ): TextView {
         return TextView(this).apply {
             text = value
             textSize = size
             setTextColor(color)
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(5, 8, 5, 8)
 
             if (bold) {
                 setTypeface(null, Typeface.BOLD)
             }
-
-            setPadding(5, 9, 5, 9)
         }
     }
 
     private fun card(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(16, 13, 16, 13)
+            setPadding(16, 14, 16, 14)
 
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                setColor(0x33FFFFFF)
+                setColor(0x44303030)
                 cornerRadius = 22f
-                setStroke(1, 0x55FFFFFF)
+                setStroke(1, 0x77FFFFFF)
             }
 
             layoutParams = LinearLayout.LayoutParams(
@@ -209,37 +192,28 @@ private val themeButtonText: Int
         }
     }
 
-    
-private fun makeButton(
-    label: String,
-    action: () -> Unit
-): Button {
-    return Button(this).apply {
-        text = label
-        textSize = 14f
-        isAllCaps = false
-        setTextColor(themeButtonText)
-        setPadding(12, 10, 12, 10)
-        minHeight = 52
+    private fun makeButton(
+        label: String,
+        action: () -> Unit
+    ): Button {
+        return Button(this).apply {
+            text = label
+            textSize = 14f
+            isAllCaps = false
+            setTextColor(themeButtonText)
+            minHeight = 50
 
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            setColor(themePrimary)
-            cornerRadius = 16f
-            setStroke(2, themeAccent)
-        }
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(themePrimary)
+                cornerRadius = 15f
+                setStroke(2, themeAccent)
+            }
 
-        stateListAnimator = null
-
-        setOnClickListener {
-            action()
+            stateListAnimator = null
+            setOnClickListener { action() }
         }
     }
-}
-
-    // =====================================
-    // PAGE CONTROLLER
-    // =====================================
 
     private fun showPage(page: Int) {
         currentPage = page
@@ -258,18 +232,17 @@ private fun makeButton(
             theme
         )
 
-        val darkOverlay = ColorDrawable(
+        val overlay = ColorDrawable(
             Color.argb(105, 0, 0, 0)
         )
 
-        val backgroundLayers = LayerDrawable(
-            arrayOf(backgroundImage, darkOverlay)
+        val layers = LayerDrawable(
+            arrayOf(backgroundImage, overlay)
         )
 
-        backgroundLayers.setLayerGravity(0, Gravity.FILL)
-        backgroundLayers.setLayerGravity(1, Gravity.FILL)
-
-        root.background = backgroundLayers
+        layers.setLayerGravity(0, Gravity.FILL)
+        layers.setLayerGravity(1, Gravity.FILL)
+        root.background = layers
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -350,9 +323,11 @@ private fun makeButton(
 
         timerCard.addView(
             makeText(
-                if (running) "Sesi sedang berjalan"
-                else if (sessionActive) "Sesi sedang terjeda"
-                else "Siap memulai sesi belajar",
+                when {
+                    running -> "Sesi sedang berjalan"
+                    sessionActive -> "Sesi sedang terjeda"
+                    else -> "Siap memulai sesi belajar"
+                },
                 13f,
                 false,
                 secondaryColor
@@ -375,10 +350,7 @@ private fun makeButton(
         )
 
         stats.addView(
-            makeText(
-                "Total sesi: ${getHistory().length()}",
-                15f
-            )
+            makeText("Total sesi: ${getHistory().length()}", 15f)
         )
 
         stats.addView(
@@ -417,7 +389,7 @@ private fun makeButton(
     }
 
     // =====================================
-    // TIMER
+    // TIMER PAGE
     // =====================================
 
     private fun showTimer() {
@@ -437,12 +409,7 @@ private fun makeButton(
         val timerCard = card()
 
         timerCard.addView(
-            makeText(
-                "WAKTU TERSISA",
-                14f,
-                true,
-                secondaryColor
-            )
+            makeText("WAKTU TERSISA", 14f, true, secondaryColor)
         )
 
         display = makeText("25:00", 48f, true)
@@ -457,54 +424,46 @@ private fun makeButton(
             gravity = Gravity.CENTER
         }
 
-        
-listOf(25, 45, 60, 90).forEach { minutes ->
-    val button = Button(this)
+        listOf(25, 45, 60, 90).forEach { minutes ->
+            val button = Button(this).apply {
+                text = "$minutes"
+                textSize = 16f
+                isAllCaps = false
+                setTextColor(themeButtonText)
+                minHeight = 52
 
-    button.text = "$minutes"
-    button.textSize = 16f
-    button.isAllCaps = false
-    button.setTextColor(themeButtonText)
-    button.minHeight = 52
-    button.setPadding(4, 4, 4, 4)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    setColor(themePrimary)
+                    cornerRadius = 12f
+                    setStroke(2, themeAccent)
+                }
 
-    button.background = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        setColor(themePrimary)
-        cornerRadius = 12f
-        setStroke(2, themeAccent)
-    }
+                stateListAnimator = null
 
-    button.stateListAnimator = null
+                setOnClickListener {
+                    if (!running && !sessionActive) {
+                        selectedMinutes = minutes
+                        remaining = minutes * 60 * 1000L
+                        saveTimer()
+                        updateDisplay()
+                    }
+                }
+            }
 
-    button.setOnClickListener {
-        if (!running && !sessionActive) {
-            selectedMinutes = minutes
-            remaining = minutes * 60 * 1000L
-            saveTimer()
-            updateDisplay()
+            choices.addView(
+                button,
+                LinearLayout.LayoutParams(0, 55, 1f).apply {
+                    setMargins(4, 4, 4, 4)
+                }
+            )
         }
-    }
 
-    choices.addView(
-        button,
-        LinearLayout.LayoutParams(
-            0,
-            55,
-            1f
-        ).apply {
-            setMargins(4, 4, 4, 4)
-        }
-    )
-}
-
-            
         timerCard.addView(choices)
 
         timerCard.addView(
             makeButton(
-                if (sessionActive && !running) "LANJUTKAN"
-                else "MULAI"
+                if (sessionActive && !running) "LANJUTKAN" else "MULAI"
             ) {
                 if (!running && remaining > 0) {
                     startTimer()
@@ -545,7 +504,7 @@ listOf(25, 45, 60, 90).forEach { minutes ->
 
         presenceCard.addView(
             makeText(
-                "Jeda timer otomatis jika wajah tidak terdeteksi selama 30 detik.",
+                "Timer dapat dijeda saat wajah tidak terdeteksi.",
                 13f,
                 false,
                 secondaryColor
@@ -619,7 +578,7 @@ listOf(25, 45, 60, 90).forEach { minutes ->
 
         info.addView(
             makeText(
-                "Jika aplikasi yang tidak diizinkan dibuka saat sesi berlangsung, timer akan dijeda.",
+                "Aplikasi yang tidak diizinkan akan dibatasi selama sesi fokus jika layanan pembatasan aktif.",
                 14f,
                 false,
                 secondaryColor
@@ -641,17 +600,16 @@ listOf(25, 45, 60, 90).forEach { minutes ->
         val history = getHistory()
 
         var totalTime = 0L
-        var totalInterruptions = 0
+        var totalBreaks = 0
         var longest = 0L
 
         for (i in 0 until history.length()) {
             val item = history.optJSONObject(i) ?: continue
 
             val duration = item.optLong("duration", 0L)
-            val breaks = item.optInt("interruptions", 0)
 
             totalTime += duration
-            totalInterruptions += breaks
+            totalBreaks += item.optInt("interruptions", 0)
 
             if (duration > longest) {
                 longest = duration
@@ -688,10 +646,7 @@ listOf(25, 45, 60, 90).forEach { minutes ->
         )
 
         statsCard.addView(
-            makeText(
-                "Jumlah interupsi: $totalInterruptions",
-                16f
-            )
+            makeText("Jumlah interupsi: $totalBreaks", 16f)
         )
 
         statsCard.addView(
@@ -702,27 +657,10 @@ listOf(25, 45, 60, 90).forEach { minutes ->
         )
 
         content.addView(statsCard)
-
-        val note = card()
-
-        note.addView(
-            makeText("TETAP KONSISTEN", 15f, true)
-        )
-
-        note.addView(
-            makeText(
-                "Setiap sesi belajar adalah langkah menuju tujuanmu.",
-                14f,
-                false,
-                secondaryColor
-            )
-        )
-
-        content.addView(note)
     }
 
     // =====================================
-    // HISTORY
+    // HISTORY PAGE
     // =====================================
 
     private fun showHistory() {
@@ -732,7 +670,7 @@ listOf(25, 45, 60, 90).forEach { minutes ->
 
         content.addView(
             makeText(
-                "Catatan sesi belajar yang tersimpan di perangkat.",
+                "Catatan sesi belajar yang tersimpan.",
                 13f,
                 false,
                 secondaryColor
@@ -748,22 +686,12 @@ listOf(25, 45, 60, 90).forEach { minutes ->
                 makeText("Belum ada riwayat belajar.", 16f, true)
             )
 
-            emptyCard.addView(
-                makeText(
-                    "Mulai sesi pertamamu untuk membuat riwayat.",
-                    13f,
-                    false,
-                    secondaryColor
-                )
-            )
-
             content.addView(emptyCard)
             return
         }
 
         for (i in history.length() - 1 downTo 0) {
             val item = history.optJSONObject(i) ?: continue
-
             val historyCard = card()
 
             val date = item.optString("date", "-")
@@ -777,19 +705,11 @@ listOf(25, 45, 60, 90).forEach { minutes ->
             )
 
             historyCard.addView(
-                makeText(
-                    "Jam mulai: $start",
-                    14f,
-                    false,
-                    secondaryColor
-                )
+                makeText("Jam mulai: $start", 14f, false, secondaryColor)
             )
 
             historyCard.addView(
-                makeText(
-                    "Durasi: ${formatDuration(duration)}",
-                    14f
-                )
+                makeText("Durasi: ${formatDuration(duration)}", 14f)
             )
 
             historyCard.addView(
@@ -838,31 +758,25 @@ listOf(25, 45, 60, 90).forEach { minutes ->
         )
 
         themeNames.forEachIndexed { index, name ->
-            val button = Button(this)
+            themeCard.addView(
+                makeButton(
+                    if (themeIndex == index) "✓ $name" else name
+                ) {
+                    themeIndex = index
 
-            button.text = if (themeIndex == index) {
-                "✓ $name"
-            } else {
-                name
-            }
+                    prefs.edit()
+                        .putInt("theme_index", themeIndex)
+                        .apply()
 
-            button.setOnClickListener {
-                themeIndex = index
+                    showPage(5)
 
-                prefs.edit()
-                    .putInt("theme_index", themeIndex)
-                    .apply()
-
-                showPage(5)
-
-                Toast.makeText(
-                    this,
-                    "$name diterapkan",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-
-            themeCard.addView(button)
+                    Toast.makeText(
+                        this,
+                        "$name diterapkan",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            )
         }
 
         content.addView(themeCard)
@@ -877,783 +791,4 @@ listOf(25, 45, 60, 90).forEach { minutes ->
             makeText(
                 "FOCUSGUARD 3.0\nYour Focus, Your Future",
                 14f,
-                false,
-                secondaryColor
-            )
-        )
-
-        content.addView(about)
-    }
-
-    // =====================================
-    // NAVIGATION
-    // =====================================
-
-    
-private fun showNavigation() {
-    val nav = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER
-        setPadding(3, 5, 3, 5)
-
-        background = GradientDrawable().apply {
-            setColor(Color.argb(190, 12, 18, 28))
-            cornerRadius = 18f
-        }
-    }
-
-    val icons = arrayOf("⌂", "◷", "▣", "▤", "▤", "⚙")
-    val names = arrayOf(
-        "Home",
-        "Timer",
-        "Apps",
-        "Stats",
-        "Riwayat",
-        "Set"
-    )
-
-    names.forEachIndexed { index, name ->
-        val button = TextView(this)
-
-        button.text = "${icons[index]}\n$name"
-        button.textSize = 10f
-        button.gravity = Gravity.CENTER
-        button.setPadding(2, 5, 2, 5)
-
-        button.setTextColor(
-            if (currentPage == index) {
-                themeAccent
-            } else {
-                Color.LTGRAY
-            }
-        )
-
-        if (currentPage == index) {
-            button.background = GradientDrawable().apply {
-                setColor(themePrimary)
-                cornerRadius = 13f
-            }
-            button.setTextColor(themeButtonText)
-        }
-
-        button.setOnClickListener {
-            showPage(index)
-        }
-
-        nav.addView(
-            button,
-            LinearLayout.LayoutParams(
-                0,
-                58,
-                1f
-            )
-        )
-    }
-
-    root.addView(
-        nav,
-        LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            66
-        )
-    )
-}
-
-
-    // =====================================
-    // ALLOWED APPS
-    // =====================================
-
-    private fun loadAllowedApps() {
-        allowedApps = (
-            prefs.getStringSet(
-                "allowed_apps",
-                emptySet()
-            ) ?: emptySet()
-        ).toMutableSet()
-
-        allowedApps.add("com.sec.android.app.launcher")
-        allowedApps.add("com.android.systemui")
-        allowedApps.add("com.whatsapp")
-        allowedApps.add("com.whatsapp.w4b")
-        allowedApps.add("com.google.android.documentsui")
-        allowedApps.add("com.android.documentsui")
-
-        saveAllowedApps()
-    }
-
-    private fun saveAllowedApps() {
-        prefs.edit()
-            .putStringSet("allowed_apps", allowedApps.toSet())
-            .apply()
-    }
-
-    private fun showAllowedAppsDialog() {
-        val apps = packageManager
-            .getInstalledApplications(0)
-            .filter {
-                it.packageName != packageName &&
-                packageManager.getLaunchIntentForPackage(
-                    it.packageName
-                ) != null
-            }
-            .sortedBy {
-                packageManager.getApplicationLabel(it)
-                    .toString().lowercase()
-            }
-
-        val labels = apps.map {
-            packageManager.getApplicationLabel(it).toString()
-        }.toTypedArray()
-
-        val selected = allowedApps.toMutableSet()
-
-        val checked = BooleanArray(apps.size) { index ->
-            selected.contains(apps[index].packageName)
-        }
-
-        AlertDialog.Builder(this)
-            .setTitle("Aplikasi yang Diizinkan")
-            .setMultiChoiceItems(
-                labels,
-                checked
-            ) { _, which, isChecked ->
-                val appPackage = apps[which].packageName
-
-                if (isChecked) {
-                    selected.add(appPackage)
-                } else {
-                    selected.remove(appPackage)
-                }
-            }
-            .setPositiveButton("SIMPAN") { _, _ ->
-                allowedApps = selected
-
-                allowedApps.add("com.sec.android.app.launcher")
-                allowedApps.add("com.android.systemui")
-                allowedApps.add("com.whatsapp")
-                allowedApps.add("com.whatsapp.w4b")
-                allowedApps.add("com.google.android.documentsui")
-                allowedApps.add("com.android.documentsui")
-
-                saveAllowedApps()
-
-                Toast.makeText(
-                    this,
-                    "Daftar aplikasi disimpan",
-                    Toast.LENGTH_SHORT
-                ).show()
-
-                showPage(2)
-            }
-            .setNegativeButton("BATAL", null)
-            .show()
-    }
-
-    // =====================================
-    // HISTORY STORAGE
-    // =====================================
-
-    private fun getHistory(): JSONArray {
-        return try {
-            JSONArray(
-                prefs.getString("study_history", "[]")
-            )
-        } catch (e: Exception) {
-            JSONArray()
-        }
-    }
-
-    private fun saveHistory(history: JSONArray) {
-        prefs.edit()
-            .putString("study_history", history.toString())
-            .apply()
-    }
-
-    private fun saveSessionRecord(status: String) {
-        if (!sessionActive || sessionId.isEmpty()) return
-
-        val history = getHistory()
-        val now = System.currentTimeMillis()
-
-        val totalDuration = selectedMinutes * 60 * 1000L
-        val studied = (
-            totalDuration - remaining
-        ).coerceAtLeast(0)
-
-        val dateFormat = SimpleDateFormat(
-            "dd MMMM yyyy",
-            Locale("id", "ID")
-        )
-
-        val timeFormat = SimpleDateFormat(
-            "HH:mm",
-            Locale.getDefault()
-        )
-
-        val record = JSONObject().apply {
-            put("id", sessionId)
-            put(
-                "date",
-                dateFormat.format(Date(sessionStartTime))
-            )
-            put(
-                "start",
-                timeFormat.format(Date(sessionStartTime))
-            )
-            put("duration", studied)
-            put("interruptions", interruptions)
-            put("status", status)
-            put("updated", now)
-        }
-
-        var found = false
-
-        for (i in 0 until history.length()) {
-            val old = history.optJSONObject(i) ?: continue
-
-            if (old.optString("id") == sessionId) {
-                history.put(i, record)
-                found = true
-                break
-            }
-        }
-
-        if (!found) {
-            history.put(record)
-        }
-
-        saveHistory(history)
-    }
-
-    private fun getTotalInterruptions(): Int {
-        val history = getHistory()
-        var total = 0
-
-        for (i in 0 until history.length()) {
-            total += history.optJSONObject(i)
-                ?.optInt("interruptions", 0) ?: 0
-        }
-
-        return total
-    }
-
-    private fun formatDuration(milliseconds: Long): String {
-        val totalMinutes = milliseconds / 60000
-        val hours = totalMinutes / 60
-        val minutes = totalMinutes % 60
-
-        return if (hours > 0) {
-            "$hours jam $minutes menit"
-        } else {
-            "$minutes menit"
-        }
-    }
-
-    // =====================================
-    // TIMER STORAGE
-    // =====================================
-
-    private fun saveTimer() {
-        prefs.edit()
-            .putLong("service_remaining", remaining)
-            .putBoolean("service_running", running)
-            .putLong(
-                "service_end_time",
-                if (running) endTime else 0L
-            )
-            .putInt("interruptions", interruptions)
-            .putInt("selected_minutes", selectedMinutes)
-            .putBoolean("session_active", sessionActive)
-            .putString("session_id", sessionId)
-            .putLong("session_start_time", sessionStartTime)
-            .apply()
-    }
-
-    private fun restoreTimer() {
-        selectedMinutes = prefs.getInt(
-            "selected_minutes",
-            25
-        ).coerceIn(1, 90)
-
-        interruptions = prefs.getInt(
-            "interruptions",
-            0
-        )
-
-        sessionActive = prefs.getBoolean(
-            "session_active",
-            false
-        )
-
-        sessionId = prefs.getString(
-            "session_id",
-            ""
-        ) ?: ""
-
-        sessionStartTime = prefs.getLong(
-            "session_start_time",
-            0L
-        )
-
-        val wasRunning = prefs.getBoolean(
-            "service_running",
-            false
-        )
-
-        endTime = prefs.getLong(
-            "service_end_time",
-            0L
-        )
-
-        remaining = prefs.getLong(
-            "service_remaining",
-            selectedMinutes * 60 * 1000L
-        )
-
-        if (wasRunning && endTime > 0L) {
-            val candidate = endTime -
-                SystemClock.elapsedRealtime()
-
-            val maxDuration = selectedMinutes * 60 * 1000L
-
-            if (candidate in 1..maxDuration) {
-                remaining = candidate
-                running = false
-                startTimer()
-                return
-            }
-
-            remaining = remaining.coerceIn(0L, maxDuration)
-            running = false
-
-            if (sessionActive) {
-                saveSessionRecord("Terjeda")
-            }
-
-            saveTimer()
-            return
-        }
-
-        running = false
-
-        if (sessionActive) {
-            saveSessionRecord("Terjeda")
-        }
-    }
-
-    // =====================================
-    // START TIMER
-    // =====================================
-
-    private fun startTimer() {
-        if (remaining <= 0L) return
-
-        if (!sessionActive) {
-            sessionActive = true
-            sessionId = System.currentTimeMillis().toString()
-            sessionStartTime = System.currentTimeMillis()
-            interruptions = 0
-            interruptionHandled = false
-        }
-
-        running = true
-        endTime = SystemClock.elapsedRealtime() + remaining
-
-        saveTimer()
-
-        val serviceIntent = Intent(
-            this,
-            FocusTimerService::class.java
-        ).apply {
-            action = FocusTimerService.ACTION_START
-
-            putExtra(
-                FocusTimerService.EXTRA_DURATION,
-                remaining
-            )
-        }
-
-        try {
-            if (Build.VERSION.SDK_INT >= 26) {
-                startForegroundService(serviceIntent)
-            } else {
-                startService(serviceIntent)
-            }
-        } catch (e: Exception) {
-            running = false
-            saveSessionRecord("Terjeda")
-            saveTimer()
-
-            Toast.makeText(
-                this,
-                "Gagal menjalankan timer: ${e.message}",
-                Toast.LENGTH_LONG
-            ).show()
-
-            return
-        }
-
-        timer?.cancel()
-
-        timer = object : CountDownTimer(remaining, 1000) {
-
-            override fun onTick(millisUntilFinished: Long) {
-                remaining = millisUntilFinished
-                saveTimer()
-                updateDisplay()
-            }
-
-            override fun onFinish() {
-                remaining = 0
-                running = false
-
-                saveSessionRecord("Selesai")
-
-                sessionActive = false
-                saveTimer()
-
-                updateDisplay()
-
-                Toast.makeText(
-                    this@MainActivity,
-                    "Sesi belajar selesai!",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }.start()
-
-        updateDisplay()
-    }
-
-    // =====================================
-    // PAUSE TIMER
-    // =====================================
-
-    private fun pauseTimer() {
-        if (!running) return
-
-        remaining = (
-            endTime - SystemClock.elapsedRealtime()
-        ).coerceAtLeast(0)
-
-        timer?.cancel()
-        running = false
-
-        val intent = Intent(
-            this,
-            FocusTimerService::class.java
-        ).apply {
-            action = FocusTimerService.ACTION_PAUSE
-        }
-
-        startService(intent)
-
-        saveSessionRecord("Terjeda")
-        saveTimer()
-
-        updateDisplay()
-        updateInterruptions()
-    }
-
-    // =====================================
-    // RESET TIMER
-    // =====================================
-
-    private fun resetTimer() {
-        timer?.cancel()
-
-        if (sessionActive) {
-            saveSessionRecord("Terjeda")
-        }
-
-        running = false
-        sessionActive = false
-        sessionId = ""
-        sessionStartTime = 0L
-
-        remaining = selectedMinutes * 60 * 1000L
-        interruptions = 0
-        interruptionHandled = false
-        endTime = 0L
-
-        val intent = Intent(
-            this,
-            FocusTimerService::class.java
-        ).apply {
-            action = FocusTimerService.ACTION_RESET
-        }
-
-        startService(intent)
-
-        saveTimer()
-
-        updateDisplay()
-        updateInterruptions()
-    }
-
-    // =====================================
-    // APP MONITOR
-    // =====================================
-
-    override fun onPause() {
-        super.onPause()
-
-        activityPaused = true
-
-        handler.removeCallbacks(monitorRunnable)
-        handler.postDelayed(monitorRunnable, 1500)
-    }
-
-    override fun onResume() {
-        super.onResume()
-
-        activityPaused = false
-
-        handler.removeCallbacks(monitorRunnable)
-        interruptionHandled = false
-
-        if (running) {
-            remaining = (
-                endTime - SystemClock.elapsedRealtime()
-            ).coerceAtLeast(0)
-
-            if (remaining == 0L) {
-                running = false
-                timer?.cancel()
-
-                saveSessionRecord("Selesai")
-                sessionActive = false
-                saveTimer()
-            }
-        }
-
-        updateDisplay()
-    }
-
-    private fun checkFocusStatus() {
-        val usage = getSystemService(USAGE_STATS_SERVICE)
-            as UsageStatsManager
-
-        val end = System.currentTimeMillis()
-        val events = usage.queryEvents(end - 8000, end)
-
-        val event = UsageEvents.Event()
-
-        var latestPackage: String? = null
-        var latestTime = 0L
-        var latestIsForeground = false
-
-        while (events.hasNextEvent()) {
-            events.getNextEvent(event)
-
-            val isForeground =
-                event.eventType ==
-                    UsageEvents.Event.MOVE_TO_FOREGROUND ||
-                event.eventType ==
-                    UsageEvents.Event.ACTIVITY_RESUMED
-
-            val isBackground =
-                event.eventType ==
-                    UsageEvents.Event.MOVE_TO_BACKGROUND ||
-                event.eventType ==
-                    UsageEvents.Event.ACTIVITY_PAUSED
-
-            if (event.timeStamp >= latestTime) {
-                if (isForeground) {
-                    latestTime = event.timeStamp
-                    latestPackage = event.packageName
-                    latestIsForeground = true
-                } else if (
-                    isBackground &&
-                    event.packageName == latestPackage
-                ) {
-                    latestTime = event.timeStamp
-                    latestPackage = null
-                    latestIsForeground = false
-                }
-            }
-        }
-
-        val recentEvent = latestTime >= end - 5000
-
-        if (
-            running &&
-            recentEvent &&
-            latestIsForeground &&
-            latestPackage != null &&
-            latestPackage != packageName &&
-            !allowedApps.contains(latestPackage)
-        ) {
-            pauseForInterruption()
-        }
-    }
-
-    // =====================================
-    // INTERRUPTION
-    // =====================================
-
-    private fun pauseForInterruption() {
-        if (!running) return
-
-        remaining = (
-            endTime - SystemClock.elapsedRealtime()
-        ).coerceAtLeast(0)
-
-        timer?.cancel()
-        running = false
-
-        val intent = Intent(
-            this,
-            FocusTimerService::class.java
-        ).apply {
-            action = FocusTimerService.ACTION_PAUSE
-        }
-
-        startService(intent)
-
-        if (!interruptionHandled) {
-            interruptions++
-
-            updateInterruptions()
-            interruptionHandled = true
-
-            Toast.makeText(
-                this,
-                "Fokus terjeda!",
-                Toast.LENGTH_SHORT
-            ).show()
-        }
-
-        saveSessionRecord("Terjeda")
-        saveTimer()
-        updateDisplay()
-    }
-
-    // =====================================
-    // UPDATE DISPLAY
-    // =====================================
-
-    private fun updateDisplay() {
-        if (!::display.isInitialized) return
-
-        val minutes = remaining / 60000
-        val seconds = (remaining % 60000) / 1000
-
-        display.text = String.format(
-            Locale.getDefault(),
-            "%02d:%02d",
-            minutes,
-            seconds
-        )
-    }
-
-    private fun updateInterruptions() {
-        if (!::interruptionText.isInitialized) return
-
-        interruptionText.text = "Interupsi: $interruptions"
-    }
-
-    // =====================================
-    // SMART PRESENCE
-    // =====================================
-
-    private fun startPresenceDetection() {
-        if (!running) {
-            Toast.makeText(
-                this,
-                "Mulai timer belajar terlebih dahulu.",
-                Toast.LENGTH_SHORT
-            ).show()
-            return
-        }
-
-        if (
-            checkSelfPermission(Manifest.permission.CAMERA) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(
-                arrayOf(Manifest.permission.CAMERA),
-                200
-            )
-            return
-        }
-
-        presenceDetection?.release()
-
-        presenceDetection = PresenceDetection(this) { present ->
-
-            if (!present && running) {
-                faceAbsent = true
-                pausedByPresence = true
-
-                pauseTimer()
-
-                Toast.makeText(
-                    this,
-                    "Timer dijeda: wajah tidak terdeteksi.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-
-            if (present && pausedByPresence) {
-                faceAbsent = false
-
-                AlertDialog.Builder(this)
-                    .setTitle("Wajah terdeteksi")
-                    .setMessage(
-                        "Apakah kamu ingin melanjutkan sesi belajar?"
-                    )
-                    .setPositiveButton("LANJUTKAN") { _, _ ->
-                        pausedByPresence = false
-                        startTimer()
-                    }
-                    .setNegativeButton("NANTI", null)
-                    .show()
-            }
-        }
-
-        presenceDetection?.start(this)
-
-        Toast.makeText(
-            this,
-            "Smart Presence diaktifkan.",
-            Toast.LENGTH_SHORT
-        ).show()
-    }
-
-    private fun stopPresenceDetection() {
-        presenceDetection?.release()
-        presenceDetection = null
-
-        faceAbsent = false
-        pausedByPresence = false
-
-        Toast.makeText(
-            this,
-            "Smart Presence dimatikan.",
-            Toast.LENGTH_SHORT
-        ).show()
-    }
-
-    // =====================================
-    // DESTROY
-    // =====================================
-
-    override fun onDestroy() {
-        activityPaused = false
-
-        handler.removeCallbacksAndMessages(null)
-
-        timer?.cancel()
-
-        if (sessionActive && !running) {
-            saveSessionRecord("Terjeda")
-        }
-
-        presenceDetection?.release()
-        presenceDetection = null
-
-        super.onDestroy()
-    }
-}
+                fa
