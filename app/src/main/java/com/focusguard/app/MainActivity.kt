@@ -63,6 +63,8 @@ class MainActivity : ComponentActivity() {
     private var sessionActive = false
     private var sessionId = ""
     private var sessionStartTime = 0L
+    private var studySubject = ""
+private lateinit var subjectInput: EditText
 
     private val themeNames = arrayOf(
         "Sunset",
