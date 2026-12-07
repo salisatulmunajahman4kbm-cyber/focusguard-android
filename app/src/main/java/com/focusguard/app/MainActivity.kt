@@ -859,11 +859,11 @@ class MainActivity : ComponentActivity() {
                 setOnClickListener { renderRecords(filter) }
             }
             filterBar.addView(
-                button,
-                LinearLayout.LayoutParams(0, 46, 1f).apply {
-                    setMargins(3, 4, 3, 8)
-                }
-            )
+    button,
+    LinearLayout.LayoutParams(0, 56, 1f).apply {
+        setMargins(3, 4, 3, 8)
+    }
+)
         }
 
         content.addView(filterBar)
