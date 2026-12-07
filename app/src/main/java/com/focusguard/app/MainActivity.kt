@@ -208,19 +208,33 @@ private val themeButtonText: Int
         }
     }
 
-    private fun makeButton(
-        label: String,
-        action: () -> Unit
-    ): Button {
-        return Button(this).apply {
-            text = label
-            textSize = 13f
-            setTextColor(Color.WHITE)
-            setOnClickListener {
-                action()
-            }
+    
+private fun makeButton(
+    label: String,
+    action: () -> Unit
+): Button {
+    return Button(this).apply {
+        text = label
+        textSize = 14f
+        isAllCaps = false
+        setTextColor(themeButtonText)
+        setPadding(12, 10, 12, 10)
+        minHeight = 52
+
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(themePrimary)
+            cornerRadius = 16f
+            setStroke(2, themeAccent)
+        }
+
+        stateListAnimator = null
+
+        setOnClickListener {
+            action()
         }
     }
+}
 
     // =====================================
     // PAGE CONTROLLER
