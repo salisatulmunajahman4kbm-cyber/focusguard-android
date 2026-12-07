@@ -503,7 +503,7 @@ class MainActivity : ComponentActivity() {
             setHintTextColor(0xFFDDDDDD.toInt())
             hint = "Contoh: Matematika - Integral"
             textSize = 15f
-            singleLine = true
+            isSingleLine = true
             setPadding(14, 10, 14, 10)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
