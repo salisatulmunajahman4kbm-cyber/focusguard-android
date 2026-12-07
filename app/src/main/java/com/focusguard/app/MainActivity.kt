@@ -663,7 +663,7 @@ class MainActivity : ComponentActivity() {
     // STATISTICS
     // =====================================
 
-    private fun showStatistics() {
+    
     private fun showStatistics() {
     content.addView(makeText("Statistik Belajar", 25f, true))
     content.addView(
