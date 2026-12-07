@@ -27,7 +27,6 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import android.widget.EditText
 
 class MainActivity : ComponentActivity() {
 
@@ -65,7 +64,7 @@ class MainActivity : ComponentActivity() {
     private var sessionId = ""
     private var sessionStartTime = 0L
     private var studySubject = ""
-private lateinit var subjectInput: EditText
+    private lateinit var subjectInput: EditText
 
     private val themeNames = arrayOf(
         "Sunset",
@@ -496,6 +495,43 @@ private lateinit var subjectInput: EditText
         timerCard.addView(choices)
 
         timerCard.addView(
+            makeText("MATA PELAJARAN / MATERI", 14f, true)
+        )
+
+        subjectInput = EditText(this).apply {
+            setTextColor(textColor)
+            setHintTextColor(0xFFDDDDDD.toInt())
+            hint = "Contoh: Matematika - Integral"
+            textSize = 15f
+            singleLine = true
+            setPadding(14, 10, 14, 10)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(0x22FFFFFF)
+                cornerRadius = 14f
+                setStroke(2, themeAccent)
+            }
+            setText(studySubject)
+            isEnabled = !sessionActive
+            alpha = if (sessionActive) 0.75f else 1f
+        }
+        timerCard.addView(
+            subjectInput,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = 12
+            }
+        )
+
+        if (sessionActive && studySubject.isNotBlank()) {
+            timerCard.addView(
+                makeText("Mata pelajaran sesi ini: $studySubject", 12f, false, secondaryColor)
+            )
+        }
+
+        timerCard.addView(
             makeButton(
                 if (sessionActive && !running) "LANJUTKAN"
                 else "MULAI"
@@ -505,26 +541,6 @@ private lateinit var subjectInput: EditText
                 }
             }
         )
-        timerCard.addView(
-    makeText("MATERI YANG DIPELAJARI", 14f, true)
-)
-
-subjectInput = EditText(this).apply {
-    hint = "Contoh: Matematika - Integral"
-    setText(studySubject)
-    textSize = 14f
-    setSingleLine(true)
-    setTextColor(textColor)
-    setHintTextColor(secondaryColor)
-    setPadding(16, 12, 16, 12)
-    background = GradientDrawable().apply {
-        setColor(0x33FFFFFF)
-        cornerRadius = 14f
-        setStroke(2, themeAccent)
-    }
-}
-
-timerCard.addView(subjectInput)
 
         timerCard.addView(
             makeButton("PAUSE") {
@@ -647,216 +663,212 @@ timerCard.addView(subjectInput)
     // STATISTICS
     // =====================================
 
-  
-private fun showStatistics() {
-    content.addView(
-        makeText("Statistik Belajar", 25f, true)
-    )
-
-    content.addView(
-        makeText(
-            "Ringkasan aktivitas belajarmu.",
-            13f,
-            false,
-            secondaryColor
+    private fun showStatistics() {
+        content.addView(
+            makeText("Statistik Belajar", 25f, true)
         )
-    )
 
-    val history = getHistory()
+        val history = getHistory()
 
-    var totalTime = 0L
-    var totalInterruptions = 0
-    var longest = 0L
-    var completed = 0
-    var paused = 0
-    var validSessions = 0
+        var totalTime = 0L
+        var totalInterruptions = 0
+        var longest = 0L
 
-    for (i in 0 until history.length()) {
-        val item = history.optJSONObject(i) ?: continue
+        for (i in 0 until history.length()) {
+            val item = history.optJSONObject(i) ?: continue
 
-        val duration = item.optLong("duration", 0L)
-            .coerceAtLeast(0L)
+            val duration = item.optLong("duration", 0L)
+            val breaks = item.optInt("interruptions", 0)
 
-        val breaks = item.optInt("interruptions", 0)
-            .coerceAtLeast(0)
+            totalTime += duration
+            totalInterruptions += breaks
 
-        val status = item.optString("status", "Terjeda")
+            if (duration > longest) {
+                longest = duration
+            }
+        }
 
-        validSessions++
-        totalTime += duration
-        totalInterruptions += breaks
+        val sessions = history.length()
 
-        if (status == "Selesai") {
-            completed++
+        val average = if (sessions > 0) {
+            totalTime / sessions
         } else {
-            paused++
+            0L
         }
 
-        if (duration > longest) {
-            longest = duration
-        }
+        val statsCard = card()
+
+        statsCard.addView(
+            makeText("TOTAL WAKTU BELAJAR", 14f, true, secondaryColor)
+        )
+
+        statsCard.addView(
+            makeText(formatDuration(totalTime), 29f, true)
+        )
+
+        statsCard.addView(
+            makeText("Jumlah sesi: $sessions", 17f)
+        )
+
+        statsCard.addView(
+            makeText(
+                "Rata-rata durasi: ${formatDuration(average)}",
+                16f
+            )
+        )
+
+        statsCard.addView(
+            makeText(
+                "Jumlah interupsi: $totalInterruptions",
+                16f
+            )
+        )
+
+        statsCard.addView(
+            makeText(
+                "Rekor belajar terlama: ${formatDuration(longest)}",
+                16f
+            )
+        )
+
+        content.addView(statsCard)
+
+        val note = card()
+
+        note.addView(
+            makeText("TETAP KONSISTEN", 15f, true)
+        )
+
+        note.addView(
+            makeText(
+                "Setiap sesi belajar adalah langkah menuju tujuanmu.",
+                14f,
+                false,
+                secondaryColor
+            )
+        )
+
+        content.addView(note)
     }
-
-    val average = if (validSessions > 0) {
-        totalTime / validSessions
-    } else {
-        0L
-    }
-
-    val statsCard = card()
-
-    statsCard.addView(
-        makeText("TOTAL WAKTU FOKUS", 14f, true, secondaryColor)
-    )
-
-    statsCard.addView(
-        makeText(formatDuration(totalTime), 29f, true)
-    )
-
-    statsCard.addView(
-        makeText("Total sesi: $validSessions", 16f)
-    )
-
-    statsCard.addView(
-        makeText("Sesi selesai: $completed", 15f)
-    )
-
-    statsCard.addView(
-        makeText("Sesi terjeda: $paused", 15f)
-    )
-
-    statsCard.addView(
-        makeText(
-            "Rata-rata durasi: ${formatDuration(average)}",
-            15f
-        )
-    )
-
-    statsCard.addView(
-        makeText(
-            "Total interupsi: $totalInterruptions",
-            15f
-        )
-    )
-
-    statsCard.addView(
-        makeText(
-            "Rekor fokus: ${formatDuration(longest)}",
-            15f
-        )
-    )
-
-    content.addView(statsCard)
-
-    val note = card()
-
-    note.addView(
-        makeText("DATA STATISTIK", 15f, true)
-    )
-
-    note.addView(
-        makeText(
-            "Statistik dihitung dari riwayat sesi yang tersimpan di perangkat.",
-            14f,
-            false,
-            secondaryColor
-        )
-    )
-
-    content.addView(note)
-}
-
 
     // =====================================
     // HISTORY
     // =====================================
 
     private fun showHistory() {
-        content.addView(
-            makeText("Riwayat Belajar", 25f, true)
-        )
-
+        content.addView(makeText("Riwayat Belajar", 25f, true))
         content.addView(
             makeText(
-                "Catatan sesi belajar yang tersimpan di perangkat.",
-                13f,
-                false,
-                secondaryColor
+                "Lihat catatan sesi dan mata pelajaran yang sudah dipelajari.",
+                13f, false, secondaryColor
             )
         )
 
         val history = getHistory()
+        var totalDuration = 0L
+        var completedCount = 0
+
+        for (i in 0 until history.length()) {
+            val item = history.optJSONObject(i) ?: continue
+            totalDuration += item.optLong("duration", 0L)
+            if (item.optString("status", "") == "Selesai") completedCount++
+        }
+
+        val summary = card()
+        summary.addView(makeText("TOTAL WAKTU BELAJAR", 13f, true, secondaryColor))
+        summary.addView(makeText(formatDuration(totalDuration), 28f, true))
+        summary.addView(
+            makeText("${history.length()} sesi tersimpan • $completedCount selesai", 13f, false, secondaryColor)
+        )
+        content.addView(summary)
 
         if (history.length() == 0) {
             val emptyCard = card()
-
+            emptyCard.addView(makeText("Belum ada riwayat belajar.", 16f, true))
             emptyCard.addView(
-                makeText("Belum ada riwayat belajar.", 16f, true)
+                makeText("Isi mata pelajaran sebelum memulai timer agar tercatat di sini.", 13f, false, secondaryColor)
             )
-
-            emptyCard.addView(
-                makeText(
-                    "Mulai sesi pertamamu untuk membuat riwayat.",
-                    13f,
-                    false,
-                    secondaryColor
-                )
-            )
-
             content.addView(emptyCard)
             return
         }
 
-        for (i in history.length() - 1 downTo 0) {
-            val item = history.optJSONObject(i) ?: continue
-
-            val historyCard = card()
-
-            val date = item.optString("date", "-")
-            val start = item.optString("start", "-")
-            val duration = item.optLong("duration", 0L)
-            val breaks = item.optInt("interruptions", 0)
-            val status = item.optString("status", "Terjeda")
-
-            historyCard.addView(
-                makeText(date, 17f, true)
-            )
-
-            historyCard.addView(
-                makeText(
-                    "Jam mulai: $start",
-                    14f,
-                    false,
-                    secondaryColor
-                )
-            )
-
-            historyCard.addView(
-                makeText(
-                    "Durasi: ${formatDuration(duration)}",
-                    14f
-                )
-            )
-
-            historyCard.addView(
-                makeText("Interupsi: $breaks kali", 14f)
-            )
-
-            historyCard.addView(
-                makeText(
-                    "Status: $status",
-                    14f,
-                    true,
-                    if (status == "Selesai") {
-                        0xFF8EF0B0.toInt()
-                    } else {
-                        0xFFFFD27D.toInt()
-                    }
-                )
-            )
-
-            content.addView(historyCard)
+        val filterBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
         }
+        val listContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        fun renderRecords(filter: String) {
+            listContainer.removeAllViews()
+            var shown = 0
+
+            for (i in history.length() - 1 downTo 0) {
+                val item = history.optJSONObject(i) ?: continue
+                val status = item.optString("status", "Terjeda")
+                if (filter == "Selesai" && status != "Selesai") continue
+                if (filter == "Terjeda" && status != "Terjeda") continue
+
+                val subject = item.optString("subject", "Belajar umum").ifBlank { "Belajar umum" }
+                val date = item.optString("date", "-")
+                val startTime = item.optString("start", "-")
+                val duration = item.optLong("duration", 0L)
+                val breaks = item.optInt("interruptions", 0)
+
+                val historyCard = card()
+                historyCard.addView(makeText(subject, 17f, true))
+                historyCard.addView(makeText(date, 12f, false, secondaryColor))
+                historyCard.addView(
+                    makeText("Mulai $startTime  •  ${formatDuration(duration)}", 14f, true)
+                )
+                historyCard.addView(makeText("Interupsi: $breaks kali", 13f, false, secondaryColor))
+                historyCard.addView(
+                    makeText(
+                        if (status == "Selesai") "● Selesai" else "● Terjeda",
+                        13f, true,
+                        if (status == "Selesai") 0xFF8EF0B0.toInt() else 0xFFFFD27D.toInt()
+                    )
+                )
+                listContainer.addView(historyCard)
+                shown++
+            }
+
+            if (shown == 0) {
+                val empty = card()
+                empty.addView(makeText("Tidak ada sesi dengan filter ini.", 14f, false, secondaryColor))
+                listContainer.addView(empty)
+            }
+        }
+
+        val filters = arrayOf("Semua", "Selesai", "Terjeda")
+        filters.forEach { filter ->
+            val button = Button(this).apply {
+                text = filter
+                textSize = 11f
+                isAllCaps = false
+                setTextColor(themeButtonText)
+                backgroundTintList = null
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    setColor(themePrimary)
+                    cornerRadius = 14f
+                    setStroke(1, themeAccent)
+                }
+                stateListAnimator = null
+                setOnClickListener { renderRecords(filter) }
+            }
+            filterBar.addView(
+                button,
+                LinearLayout.LayoutParams(0, 46, 1f).apply {
+                    setMargins(3, 4, 3, 8)
+                }
+            )
+        }
+
+        content.addView(filterBar)
+        content.addView(listContainer)
+        renderRecords("Semua")
     }
 
     // =====================================
@@ -1160,15 +1172,11 @@ private fun showNavigation() {
         )
 
         val record = JSONObject().apply {
-    put("id", sessionId)
-    put("subject", studySubject)
-    put("date", dateFormat.format(Date(sessionStartTime)))
-    put("start", timeFormat.format(Date(sessionStartTime)))
-    put("duration", studied)
-    put("interruptions", interruptions)
-    put("status", status)
-    put("updated", now)
-}
+            put("id", sessionId)
+            put("subject", studySubject.ifBlank { "Belajar umum" })
+            put(
+                "date",
+                dateFormat.format(Date(sessionStartTime))
             )
             put(
                 "start",
@@ -1240,6 +1248,7 @@ private fun showNavigation() {
             .putBoolean("session_active", sessionActive)
             .putString("session_id", sessionId)
             .putLong("session_start_time", sessionStartTime)
+            .putString("session_subject", studySubject)
             .apply()
     }
 
@@ -1268,6 +1277,8 @@ private fun showNavigation() {
             "session_start_time",
             0L
         )
+
+        studySubject = prefs.getString("session_subject", "") ?: ""
 
         val wasRunning = prefs.getBoolean(
             "service_running",
@@ -1323,13 +1334,19 @@ private fun showNavigation() {
         if (remaining <= 0L) return
 
         if (!sessionActive) {
-    studySubject = subjectInput.text.toString().trim()
-
-    if (studySubject.isEmpty()) {
-        studySubject = "Belajar umum"
-    }
-
-    sessionActive = true
+            sessionActive = true
+            sessionId = System.currentTimeMillis().toString()
+            sessionStartTime = System.currentTimeMillis()
+            interruptions = 0
+            interruptionHandled = false
+            studySubject = if (::subjectInput.isInitialized) {
+                subjectInput.text.toString().trim()
+            } else {
+                ""
+            }
+            if (studySubject.isBlank()) {
+                studySubject = "Belajar umum"
+            }
         }
 
         running = true
@@ -1446,6 +1463,7 @@ private fun showNavigation() {
         sessionActive = false
         sessionId = ""
         sessionStartTime = 0L
+        studySubject = ""
 
         remaining = selectedMinutes * 60 * 1000L
         interruptions = 0
