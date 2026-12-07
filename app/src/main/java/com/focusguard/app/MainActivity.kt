@@ -906,59 +906,76 @@ listOf(25, 45, 60, 90).forEach { minutes ->
     // NAVIGATION
     // =====================================
 
-    private fun showNavigation() {
-        val navScroll = HorizontalScrollView(this)
+    
+private fun showNavigation() {
+    val nav = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+        setPadding(3, 5, 3, 5)
 
-        val nav = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+        background = GradientDrawable().apply {
+            setColor(Color.argb(190, 12, 18, 28))
+            cornerRadius = 18f
         }
+    }
 
-        val names = arrayOf(
-            "⌂\nHome",
-            "◷\nTimer",
-            "▣\nApps",
-            "▤\nStats",
-            "▤\nRiwayat",
-            "⚙\nSet"
+    val icons = arrayOf("⌂", "◷", "▣", "▤", "▤", "⚙")
+    val names = arrayOf(
+        "Home",
+        "Timer",
+        "Apps",
+        "Stats",
+        "Riwayat",
+        "Set"
+    )
+
+    names.forEachIndexed { index, name ->
+        val button = TextView(this)
+
+        button.text = "${icons[index]}\n$name"
+        button.textSize = 10f
+        button.gravity = Gravity.CENTER
+        button.setPadding(2, 5, 2, 5)
+
+        button.setTextColor(
+            if (currentPage == index) {
+                themeAccent
+            } else {
+                Color.LTGRAY
+            }
         )
 
-        names.forEachIndexed { index, name ->
-            val button = TextView(this)
-
-            button.text = name
-            button.textSize = 11f
-            button.gravity = Gravity.CENTER
-            button.setPadding(12, 8, 12, 8)
-
-            button.setTextColor(
-                if (currentPage == index) {
-                    0xFF8BD8FF.toInt()
-                } else {
-                    secondaryColor
-                }
-            )
-
-            button.setOnClickListener {
-                showPage(index)
+        if (currentPage == index) {
+            button.background = GradientDrawable().apply {
+                setColor(themePrimary)
+                cornerRadius = 13f
             }
-
-            nav.addView(
-                button,
-                LinearLayout.LayoutParams(68, 58)
-            )
+            button.setTextColor(themeButtonText)
         }
 
-        navScroll.addView(nav)
+        button.setOnClickListener {
+            showPage(index)
+        }
 
-        root.addView(
-            navScroll,
+        nav.addView(
+            button,
             LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                60
+                0,
+                58,
+                1f
             )
         )
     }
+
+    root.addView(
+        nav,
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            66
+        )
+    )
+}
+
 
     // =====================================
     // ALLOWED APPS
