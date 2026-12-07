@@ -791,4 +791,746 @@ class MainActivity : ComponentActivity() {
             makeText(
                 "FOCUSGUARD 3.0\nYour Focus, Your Future",
                 14f,
-                fa
+                false,
+                secondaryColor
+            )
+        )
+
+        content.addView(about)
+    }
+
+    // =====================================
+    // NAVIGATION
+    // =====================================
+
+    private fun showNavigation() {
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(3, 5, 3, 5)
+
+            background = GradientDrawable().apply {
+                setColor(Color.argb(210, 12, 18, 28))
+                cornerRadius = 18f
+            }
+        }
+
+        val icons = arrayOf("⌂", "◷", "▣", "▤", "▤", "⚙")
+        val names = arrayOf(
+            "Home",
+            "Timer",
+            "Apps",
+            "Stats",
+            "Riwayat",
+            "Set"
+        )
+
+        names.forEachIndexed { index, name ->
+            val button = TextView(this).apply {
+                text = "${icons[index]}\n$name"
+                textSize = 10f
+                gravity = Gravity.CENTER
+                setPadding(1, 5, 1, 5)
+
+                setTextColor(
+                    if (currentPage == index) {
+                        themeButtonText
+                    } else {
+                        Color.LTGRAY
+                    }
+                )
+
+                if (currentPage == index) {
+                    background = GradientDrawable().apply {
+                        setColor(themePrimary)
+                        cornerRadius = 13f
+                    }
+                }
+
+                setOnClickListener {
+                    showPage(index)
+                }
+            }
+
+            nav.addView(
+                button,
+                LinearLayout.LayoutParams(0, 58, 1f)
+            )
+        }
+
+        root.addView(
+            nav,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                66
+            )
+        )
+    }
+
+    // =====================================
+    // ALLOWED APPS
+    // =====================================
+
+    private fun loadAllowedApps() {
+        allowedApps = (
+            prefs.getStringSet("allowed_apps", emptySet())
+                ?: emptySet()
+        ).toMutableSet()
+
+        addSystemAllowedApps()
+        saveAllowedApps()
+    }
+
+    private fun addSystemAllowedApps() {
+        allowedApps.add("com.sec.android.app.launcher")
+        allowedApps.add("com.android.systemui")
+        allowedApps.add("com.whatsapp")
+        allowedApps.add("com.whatsapp.w4b")
+        allowedApps.add("com.google.android.documentsui")
+        allowedApps.add("com.android.documentsui")
+    }
+
+    private fun saveAllowedApps() {
+        prefs.edit()
+            .putStringSet("allowed_apps", allowedApps.toSet())
+            .apply()
+    }
+
+    private fun showAllowedAppsDialog() {
+        val apps = packageManager
+            .getInstalledApplications(0)
+            .filter {
+                it.packageName != packageName &&
+                packageManager.getLaunchIntentForPackage(
+                    it.packageName
+                ) != null
+            }
+            .sortedBy {
+                packageManager.getApplicationLabel(it)
+                    .toString().lowercase()
+            }
+
+        val labels = apps.map {
+            packageManager.getApplicationLabel(it).toString()
+        }.toTypedArray()
+
+        val selected = allowedApps.toMutableSet()
+
+        val checked = BooleanArray(apps.size) { index ->
+            selected.contains(apps[index].packageName)
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Aplikasi yang Diizinkan")
+            .setMultiChoiceItems(
+                labels,
+                checked
+            ) { _, which, isChecked ->
+                val appPackage = apps[which].packageName
+
+                if (isChecked) {
+                    selected.add(appPackage)
+                } else {
+                    selected.remove(appPackage)
+                }
+            }
+            .setPositiveButton("SIMPAN") { _, _ ->
+                allowedApps = selected
+                addSystemAllowedApps()
+                saveAllowedApps()
+
+                Toast.makeText(
+                    this,
+                    "Daftar aplikasi disimpan",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+                showPage(2)
+            }
+            .setNegativeButton("BATAL", null)
+            .show()
+    }
+
+    // =====================================
+    // HISTORY STORAGE
+    // =====================================
+
+    private fun getHistory(): JSONArray {
+        return try {
+            JSONArray(
+                prefs.getString("study_history", "[]")
+            )
+        } catch (e: Exception) {
+            JSONArray()
+        }
+    }
+
+    private fun saveHistory(history: JSONArray) {
+        prefs.edit()
+            .putString("study_history", history.toString())
+            .apply()
+    }
+
+    private fun saveSessionRecord(status: String) {
+        if (!sessionActive || sessionId.isEmpty()) return
+
+        val history = getHistory()
+
+        val studied = (
+            selectedMinutes * 60 * 1000L - remaining
+        ).coerceAtLeast(0)
+
+        val dateFormat = SimpleDateFormat(
+            "dd MMMM yyyy",
+            Locale("id", "ID")
+        )
+
+        val timeFormat = SimpleDateFormat(
+            "HH:mm",
+            Locale.getDefault()
+        )
+
+        val record = JSONObject().apply {
+            put("id", sessionId)
+            put("date", dateFormat.format(Date(sessionStartTime)))
+            put("start", timeFormat.format(Date(sessionStartTime)))
+            put("duration", studied)
+            put("interruptions", interruptions)
+            put("status", status)
+            put("updated", System.currentTimeMillis())
+        }
+
+        var found = false
+
+        for (i in 0 until history.length()) {
+            val old = history.optJSONObject(i) ?: continue
+
+            if (old.optString("id") == sessionId) {
+                history.put(i, record)
+                found = true
+                break
+            }
+        }
+
+        if (!found) {
+            history.put(record)
+        }
+
+        saveHistory(history)
+    }
+
+    private fun getTotalInterruptions(): Int {
+        val history = getHistory()
+        var total = 0
+
+        for (i in 0 until history.length()) {
+            total += history.optJSONObject(i)
+                ?.optInt("interruptions", 0) ?: 0
+        }
+
+        return total
+    }
+
+    private fun formatDuration(milliseconds: Long): String {
+        val totalMinutes = milliseconds / 60000
+        val hours = totalMinutes / 60
+        val minutes = totalMinutes % 60
+
+        return if (hours > 0) {
+            "$hours jam $minutes menit"
+        } else {
+            "$minutes menit"
+        }
+    }
+
+    // =====================================
+    // TIMER STORAGE
+    // =====================================
+
+    private fun saveTimer() {
+        prefs.edit()
+            .putLong("service_remaining", remaining)
+            .putBoolean("service_running", running)
+            .putLong(
+                "service_end_time",
+                if (running) endTime else 0L
+            )
+            .putInt("interruptions", interruptions)
+            .putInt("selected_minutes", selectedMinutes)
+            .putBoolean("session_active", sessionActive)
+            .putString("session_id", sessionId)
+            .putLong("session_start_time", sessionStartTime)
+            .apply()
+    }
+
+    private fun restoreTimer() {
+        selectedMinutes = prefs.getInt(
+            "selected_minutes",
+            25
+        ).coerceIn(1, 90)
+
+        interruptions = prefs.getInt("interruptions", 0)
+
+        sessionActive = prefs.getBoolean(
+            "session_active",
+            false
+        )
+
+        sessionId = prefs.getString("session_id", "") ?: ""
+
+        sessionStartTime = prefs.getLong(
+            "session_start_time",
+            0L
+        )
+
+        val wasRunning = prefs.getBoolean(
+            "service_running",
+            false
+        )
+
+        endTime = prefs.getLong("service_end_time", 0L)
+
+        remaining = prefs.getLong(
+            "service_remaining",
+            selectedMinutes * 60 * 1000L
+        )
+
+        running = false
+
+        if (wasRunning && endTime > 0L) {
+            val candidate = endTime -
+                SystemClock.elapsedRealtime()
+
+            val maxDuration = selectedMinutes * 60 * 1000L
+
+            if (candidate in 1..maxDuration) {
+                remaining = candidate
+                startTimer()
+                return
+            }
+
+            remaining = remaining.coerceIn(0L, maxDuration)
+
+            if (sessionActive) {
+                saveSessionRecord("Terjeda")
+            }
+        }
+
+        saveTimer()
+    }
+
+    // =====================================
+    // START TIMER
+    // =====================================
+
+    private fun startTimer() {
+        if (remaining <= 0L) return
+        if (running) return
+
+        if (!sessionActive) {
+            sessionActive = true
+            sessionId = System.currentTimeMillis().toString()
+            sessionStartTime = System.currentTimeMillis()
+            interruptions = 0
+            interruptionHandled = false
+        }
+
+        running = true
+        endTime = SystemClock.elapsedRealtime() + remaining
+
+        saveTimer()
+
+        val serviceIntent = Intent(
+            this,
+            FocusTimerService::class.java
+        ).apply {
+            action = FocusTimerService.ACTION_START
+            putExtra(
+                FocusTimerService.EXTRA_DURATION,
+                remaining
+            )
+        }
+
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                startForegroundService(serviceIntent)
+            } else {
+                startService(serviceIntent)
+            }
+        } catch (e: Exception) {
+            running = false
+            saveSessionRecord("Terjeda")
+            saveTimer()
+
+            Toast.makeText(
+                this,
+                "Gagal menjalankan timer: ${e.message}",
+                Toast.LENGTH_LONG
+            ).show()
+
+            return
+        }
+
+        timer?.cancel()
+
+        timer = object : CountDownTimer(remaining, 1000) {
+            override fun onTick(millisUntilFinished: Long) {
+                remaining = millisUntilFinished
+                saveTimer()
+                updateDisplay()
+            }
+
+            override fun onFinish() {
+                remaining = 0L
+                running = false
+
+                saveSessionRecord("Selesai")
+
+                sessionActive = false
+                sessionId = ""
+                sessionStartTime = 0L
+
+                saveTimer()
+                updateDisplay()
+
+                Toast.makeText(
+                    this@MainActivity,
+                    "Sesi belajar selesai!",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }.start()
+
+        updateDisplay()
+    }
+
+    // =====================================
+    // PAUSE TIMER
+    // =====================================
+
+    private fun pauseTimer() {
+        if (!running) return
+
+        remaining = (
+            endTime - SystemClock.elapsedRealtime()
+        ).coerceAtLeast(0L)
+
+        timer?.cancel()
+        running = false
+
+        val intent = Intent(
+            this,
+            FocusTimerService::class.java
+        ).apply {
+            action = FocusTimerService.ACTION_PAUSE
+        }
+
+        startService(intent)
+
+        saveSessionRecord("Terjeda")
+        saveTimer()
+
+        updateDisplay()
+        updateInterruptions()
+    }
+
+    // =====================================
+    // RESET TIMER
+    // =====================================
+
+    private fun resetTimer() {
+        timer?.cancel()
+
+        if (sessionActive) {
+            saveSessionRecord("Terjeda")
+        }
+
+        running = false
+        sessionActive = false
+        sessionId = ""
+        sessionStartTime = 0L
+
+        remaining = selectedMinutes * 60 * 1000L
+        interruptions = 0
+        interruptionHandled = false
+        endTime = 0L
+
+        val intent = Intent(
+            this,
+            FocusTimerService::class.java
+        ).apply {
+            action = FocusTimerService.ACTION_RESET
+        }
+
+        startService(intent)
+
+        saveTimer()
+        updateDisplay()
+        updateInterruptions()
+    }
+
+    // =====================================
+    // APP MONITOR
+    // =====================================
+
+    override fun onPause() {
+        super.onPause()
+
+        activityPaused = true
+
+        handler.removeCallbacks(monitorRunnable)
+        handler.postDelayed(monitorRunnable, 1500)
+    }
+
+    override fun onResume() {
+        super.onResume()
+
+        activityPaused = false
+
+        handler.removeCallbacks(monitorRunnable)
+        interruptionHandled = false
+
+        if (running) {
+            remaining = (
+                endTime - SystemClock.elapsedRealtime()
+            ).coerceAtLeast(0L)
+
+            if (remaining == 0L) {
+                timer?.cancel()
+                running = false
+
+                saveSessionRecord("Selesai")
+
+                sessionActive = false
+                sessionId = ""
+                sessionStartTime = 0L
+
+                saveTimer()
+            }
+        }
+
+        updateDisplay()
+    }
+
+    private fun checkFocusStatus() {
+        if (!running) return
+
+        val usage = getSystemService(USAGE_STATS_SERVICE)
+            as UsageStatsManager
+
+        val end = System.currentTimeMillis()
+        val events = usage.queryEvents(end - 8000, end)
+
+        val event = UsageEvents.Event()
+
+        var latestPackage: String? = null
+        var latestTime = 0L
+        var latestIsForeground = false
+
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+
+            val isForeground =
+                event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND ||
+                event.eventType == UsageEvents.Event.ACTIVITY_RESUMED
+
+            val isBackground =
+                event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND ||
+                event.eventType == UsageEvents.Event.ACTIVITY_PAUSED
+
+            if (event.timeStamp >= latestTime) {
+                if (isForeground) {
+                    latestTime = event.timeStamp
+                    latestPackage = event.packageName
+                    latestIsForeground = true
+                } else if (
+                    isBackground &&
+                    event.packageName == latestPackage
+                ) {
+                    latestTime = event.timeStamp
+                    latestPackage = null
+                    latestIsForeground = false
+                }
+            }
+        }
+
+        val recentEvent = latestTime >= end - 5000
+
+        if (
+            recentEvent &&
+            latestIsForeground &&
+            latestPackage != null &&
+            latestPackage != packageName &&
+            !allowedApps.contains(latestPackage)
+        ) {
+            pauseForInterruption()
+        }
+    }
+
+    // =====================================
+    // INTERRUPTION
+    // =====================================
+
+    private fun pauseForInterruption() {
+        if (!running) return
+
+        remaining = (
+            endTime - SystemClock.elapsedRealtime()
+        ).coerceAtLeast(0L)
+
+        timer?.cancel()
+        running = false
+
+        val intent = Intent(
+            this,
+            FocusTimerService::class.java
+        ).apply {
+            action = FocusTimerService.ACTION_PAUSE
+        }
+
+        startService(intent)
+
+        if (!interruptionHandled) {
+            interruptions++
+            interruptionHandled = true
+
+            updateInterruptions()
+
+            Toast.makeText(
+                this,
+                "Fokus terjeda!",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+
+        saveSessionRecord("Terjeda")
+        saveTimer()
+        updateDisplay()
+    }
+
+    // =====================================
+    // UPDATE DISPLAY
+    // =====================================
+
+    private fun updateDisplay() {
+        if (!::display.isInitialized) return
+
+        val minutes = remaining / 60000
+        val seconds = (remaining % 60000) / 1000
+
+        display.text = String.format(
+            Locale.getDefault(),
+            "%02d:%02d",
+            minutes,
+            seconds
+        )
+    }
+
+    private fun updateInterruptions() {
+        if (!::interruptionText.isInitialized) return
+
+        interruptionText.text = "Interupsi: $interruptions"
+    }
+
+    // =====================================
+    // SMART PRESENCE
+    // =====================================
+
+    private fun startPresenceDetection() {
+        if (!running) {
+            Toast.makeText(
+                this,
+                "Mulai timer belajar terlebih dahulu.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        if (
+            checkSelfPermission(Manifest.permission.CAMERA) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.CAMERA),
+                200
+            )
+            return
+        }
+
+        presenceDetection?.release()
+
+        presenceDetection = PresenceDetection(this) { present ->
+
+            if (!present && running) {
+                faceAbsent = true
+                pausedByPresence = true
+
+                pauseTimer()
+
+                Toast.makeText(
+                    this,
+                    "Timer dijeda: wajah tidak terdeteksi.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+
+            if (present && pausedByPresence) {
+                faceAbsent = false
+
+                AlertDialog.Builder(this)
+                    .setTitle("Wajah terdeteksi")
+                    .setMessage(
+                        "Apakah kamu ingin melanjutkan sesi belajar?"
+                    )
+                    .setPositiveButton("LANJUTKAN") { _, _ ->
+                        pausedByPresence = false
+                        startTimer()
+                    }
+                    .setNegativeButton("NANTI", null)
+                    .show()
+            }
+        }
+
+        presenceDetection?.start(this)
+
+        Toast.makeText(
+            this,
+            "Smart Presence diaktifkan.",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun stopPresenceDetection() {
+        presenceDetection?.release()
+        presenceDetection = null
+
+        faceAbsent = false
+        pausedByPresence = false
+
+        Toast.makeText(
+            this,
+            "Smart Presence dimatikan.",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    // =====================================
+    // DESTROY
+    // =====================================
+
+    override fun onDestroy() {
+        activityPaused = false
+
+        handler.removeCallbacksAndMessages(null)
+        timer?.cancel()
+
+        if (sessionActive && !running) {
+            saveSessionRecord("Terjeda")
+        }
+
+        presenceDetection?.release()
+        presenceDetection = null
+
+        super.onDestroy()
+    }
+}
