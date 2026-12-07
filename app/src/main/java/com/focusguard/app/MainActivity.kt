@@ -844,6 +844,10 @@ class MainActivity : ComponentActivity() {
         val filters = arrayOf("Semua", "Selesai", "Terjeda")
         filters.forEach { filter ->
             val button = Button(this).apply {
+                minHeight = 56
+minimumHeight = 56
+gravity = Gravity.CENTER
+setPadding(2, 0, 2, 0)
                 text = filter
                 textSize = 11f
                 isAllCaps = false
