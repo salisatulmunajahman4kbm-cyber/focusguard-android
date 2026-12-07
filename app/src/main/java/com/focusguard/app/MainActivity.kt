@@ -1319,11 +1319,13 @@ private fun showNavigation() {
         if (remaining <= 0L) return
 
         if (!sessionActive) {
-            sessionActive = true
-            sessionId = System.currentTimeMillis().toString()
-            sessionStartTime = System.currentTimeMillis()
-            interruptions = 0
-            interruptionHandled = false
+    studySubject = subjectInput.text.toString().trim()
+
+    if (studySubject.isEmpty()) {
+        studySubject = "Belajar umum"
+    }
+
+    sessionActive = true
         }
 
         running = true
