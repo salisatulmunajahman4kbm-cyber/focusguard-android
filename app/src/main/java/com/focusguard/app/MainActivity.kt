@@ -505,6 +505,26 @@ private lateinit var subjectInput: EditText
                 }
             }
         )
+        timerCard.addView(
+    makeText("MATERI YANG DIPELAJARI", 14f, true)
+)
+
+subjectInput = EditText(this).apply {
+    hint = "Contoh: Matematika - Integral"
+    setText(studySubject)
+    textSize = 14f
+    setSingleLine(true)
+    setTextColor(textColor)
+    setHintTextColor(secondaryColor)
+    setPadding(16, 12, 16, 12)
+    background = GradientDrawable().apply {
+        setColor(themeCard)
+        cornerRadius = 14f
+        setStroke(2, themeAccent)
+    }
+}
+
+timerCard.addView(subjectInput)
 
         timerCard.addView(
             makeButton("PAUSE") {
