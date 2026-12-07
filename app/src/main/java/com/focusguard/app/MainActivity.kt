@@ -624,93 +624,125 @@ class MainActivity : ComponentActivity() {
     // STATISTICS
     // =====================================
 
-    private fun showStatistics() {
-        content.addView(
-            makeText("Statistik Belajar", 25f, true)
+  
+private fun showStatistics() {
+    content.addView(
+        makeText("Statistik Belajar", 25f, true)
+    )
+
+    content.addView(
+        makeText(
+            "Ringkasan aktivitas belajarmu.",
+            13f,
+            false,
+            secondaryColor
         )
+    )
 
-        val history = getHistory()
+    val history = getHistory()
 
-        var totalTime = 0L
-        var totalInterruptions = 0
-        var longest = 0L
+    var totalTime = 0L
+    var totalInterruptions = 0
+    var longest = 0L
+    var completed = 0
+    var paused = 0
+    var validSessions = 0
 
-        for (i in 0 until history.length()) {
-            val item = history.optJSONObject(i) ?: continue
+    for (i in 0 until history.length()) {
+        val item = history.optJSONObject(i) ?: continue
 
-            val duration = item.optLong("duration", 0L)
-            val breaks = item.optInt("interruptions", 0)
+        val duration = item.optLong("duration", 0L)
+            .coerceAtLeast(0L)
 
-            totalTime += duration
-            totalInterruptions += breaks
+        val breaks = item.optInt("interruptions", 0)
+            .coerceAtLeast(0)
 
-            if (duration > longest) {
-                longest = duration
-            }
-        }
+        val status = item.optString("status", "Terjeda")
 
-        val sessions = history.length()
+        validSessions++
+        totalTime += duration
+        totalInterruptions += breaks
 
-        val average = if (sessions > 0) {
-            totalTime / sessions
+        if (status == "Selesai") {
+            completed++
         } else {
-            0L
+            paused++
         }
 
-        val statsCard = card()
-
-        statsCard.addView(
-            makeText("TOTAL WAKTU BELAJAR", 14f, true, secondaryColor)
-        )
-
-        statsCard.addView(
-            makeText(formatDuration(totalTime), 29f, true)
-        )
-
-        statsCard.addView(
-            makeText("Jumlah sesi: $sessions", 17f)
-        )
-
-        statsCard.addView(
-            makeText(
-                "Rata-rata durasi: ${formatDuration(average)}",
-                16f
-            )
-        )
-
-        statsCard.addView(
-            makeText(
-                "Jumlah interupsi: $totalInterruptions",
-                16f
-            )
-        )
-
-        statsCard.addView(
-            makeText(
-                "Rekor belajar terlama: ${formatDuration(longest)}",
-                16f
-            )
-        )
-
-        content.addView(statsCard)
-
-        val note = card()
-
-        note.addView(
-            makeText("TETAP KONSISTEN", 15f, true)
-        )
-
-        note.addView(
-            makeText(
-                "Setiap sesi belajar adalah langkah menuju tujuanmu.",
-                14f,
-                false,
-                secondaryColor
-            )
-        )
-
-        content.addView(note)
+        if (duration > longest) {
+            longest = duration
+        }
     }
+
+    val average = if (validSessions > 0) {
+        totalTime / validSessions
+    } else {
+        0L
+    }
+
+    val statsCard = card()
+
+    statsCard.addView(
+        makeText("TOTAL WAKTU FOKUS", 14f, true, secondaryColor)
+    )
+
+    statsCard.addView(
+        makeText(formatDuration(totalTime), 29f, true)
+    )
+
+    statsCard.addView(
+        makeText("Total sesi: $validSessions", 16f)
+    )
+
+    statsCard.addView(
+        makeText("Sesi selesai: $completed", 15f)
+    )
+
+    statsCard.addView(
+        makeText("Sesi terjeda: $paused", 15f)
+    )
+
+    statsCard.addView(
+        makeText(
+            "Rata-rata durasi: ${formatDuration(average)}",
+            15f
+        )
+    )
+
+    statsCard.addView(
+        makeText(
+            "Total interupsi: $totalInterruptions",
+            15f
+        )
+    )
+
+    statsCard.addView(
+        makeText(
+            "Rekor fokus: ${formatDuration(longest)}",
+            15f
+        )
+    )
+
+    content.addView(statsCard)
+
+    val note = card()
+
+    note.addView(
+        makeText("DATA STATISTIK", 15f, true)
+    )
+
+    note.addView(
+        makeText(
+            "Statistik dihitung dari riwayat sesi yang tersimpan di perangkat.",
+            14f,
+            false,
+            secondaryColor
+        )
+    )
+
+    content.addView(note)
+}
+
 
     // =====================================
     // HISTORY
