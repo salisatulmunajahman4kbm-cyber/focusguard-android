@@ -456,7 +456,47 @@ private fun makeButton(
             gravity = Gravity.CENTER
         }
 
-        listOf(25, 45, 60, 90).forEach { minutes ->
+        
+listOf(25, 45, 60, 90).forEach { minutes ->
+    val button = Button(this)
+
+    button.text = "$minutes"
+    button.textSize = 16f
+    button.isAllCaps = false
+    button.setTextColor(themeButtonText)
+    button.minHeight = 52
+    button.setPadding(4, 4, 4, 4)
+
+    button.background = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        setColor(themePrimary)
+        cornerRadius = 12f
+        setStroke(2, themeAccent)
+    }
+
+    button.stateListAnimator = null
+
+    button.setOnClickListener {
+        if (!running && !sessionActive) {
+            selectedMinutes = minutes
+            remaining = minutes * 60 * 1000L
+            saveTimer()
+            updateDisplay()
+        }
+    }
+
+    choices.addView(
+        button,
+        LinearLayout.LayoutParams(
+            0,
+            55,
+            1f
+        ).apply {
+            setMargins(4, 4, 4, 4)
+        }
+    )
+}
+
             val button = Button(this)
 
             button.text = "$minutes"
