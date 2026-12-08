@@ -4,6 +4,7 @@ package com.focusguard.app
 import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
 import android.app.AlertDialog
+import android.app.TimePickerDialog
 import android.app.usage.UsageStatsManager
 import android.app.usage.UsageEvents
 import android.content.Intent
@@ -19,6 +20,7 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
 import android.widget.*
+import android.text.InputType
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -27,6 +29,7 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.Calendar
 
 class MainActivity : ComponentActivity() {
 
@@ -55,6 +58,11 @@ class MainActivity : ComponentActivity() {
 
     private var currentPage = 0
     private var themeIndex = 0
+
+    private var dailyTargetMinutes = 120
+    private var dailyTargetProgress: ProgressBar? = null
+    private var dailyTargetInfo: TextView? = null
+    private var dailyTargetPercent: TextView? = null
 
     private var presenceDetection: PresenceDetection? = null
     private var faceAbsent = false
@@ -137,11 +145,17 @@ class MainActivity : ComponentActivity() {
 
         restoreTimer()
 
+        dailyTargetMinutes = prefs.getInt(
+            "daily_target_minutes",
+            120
+        ).coerceIn(15, 1440)
+
         buildLayout()
         // Buka halaman Timer agar tampilan awal sesuai desain preview.
         showPage(1)
 
         requestCameraPermissionIfNeeded()
+        createStudyNotificationChannel()
     }
 
     private fun requestCameraPermissionIfNeeded() {
@@ -393,6 +407,73 @@ class MainActivity : ComponentActivity() {
         )
 
         content.addView(stats)
+
+        // TARGET BELAJAR HARIAN
+        val targetCard = card()
+        targetCard.addView(
+            makeText("TARGET BELAJAR HARIAN", 16f, true)
+        )
+        dailyTargetPercent = makeText("0% tercapai", 14f, true, themeAccent)
+        targetCard.addView(dailyTargetPercent)
+        dailyTargetProgress = ProgressBar(
+            this,
+            null,
+            android.R.attr.progressBarStyleHorizontal
+        ).apply {
+            max = 1000
+            progress = 0
+            progressTintList = android.content.res.ColorStateList.valueOf(themeAccent)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x55FFFFFF)
+        }
+        targetCard.addView(
+            dailyTargetProgress,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                14
+            ).apply {
+                topMargin = 8
+                bottomMargin = 8
+            }
+        )
+        dailyTargetInfo = makeText("0 menit / $dailyTargetMinutes menit", 13f, false, secondaryColor)
+        targetCard.addView(dailyTargetInfo)
+        targetCard.addView(
+            makeButton("ATUR TARGET") {
+                showDailyTargetDialog()
+            }
+        )
+        content.addView(targetCard)
+        updateDailyTargetDisplay()
+
+        // PENGINGAT BELAJAR
+        val reminderCard = card()
+        reminderCard.addView(
+            makeText("PENGINGAT BELAJAR", 16f, true)
+        )
+        val reminderEnabled = prefs.getBoolean("study_reminder_enabled", false)
+        val reminderHour = prefs.getInt("study_reminder_hour", 14)
+        val reminderMinute = prefs.getInt("study_reminder_minute", 0)
+        reminderCard.addView(
+            makeText(
+                "Jadwal: " + String.format(Locale.getDefault(), "%02d:%02d", reminderHour, reminderMinute),
+                14f,
+                false,
+                secondaryColor
+            )
+        )
+        reminderCard.addView(
+            makeButton("ATUR JAM PENGINGAT") {
+                showReminderTimePicker()
+            }
+        )
+        reminderCard.addView(
+            makeButton(
+                if (reminderEnabled) "MATIKAN PENGINGAT" else "AKTIFKAN PENGINGAT"
+            ) {
+                toggleStudyReminder()
+            }
+        )
+        content.addView(reminderCard)
 
         val appCard = card()
 
@@ -1423,6 +1504,220 @@ private fun showNavigation() {
     }
 
     // =====================================
+    // DAILY TARGET
+    // =====================================
+
+    private fun getTodayStudiedMillis(): Long {
+        val history = getHistory()
+        val today = SimpleDateFormat(
+            "dd MMMM yyyy",
+            Locale("id", "ID")
+        ).format(Date())
+
+        var total = 0L
+        var savedCurrentSession = 0L
+
+        for (i in 0 until history.length()) {
+            val item = history.optJSONObject(i) ?: continue
+            if (item.optString("date") == today) {
+                val duration = item.optLong("duration", 0L).coerceAtLeast(0L)
+                total += duration
+                if (item.optString("id") == sessionId) {
+                    savedCurrentSession = duration
+                }
+            }
+        }
+
+        // Tambahkan perkembangan sesi yang sedang berjalan tanpa menghitung ganda.
+        val sessionDate = if (sessionStartTime > 0L) {
+            SimpleDateFormat("dd MMMM yyyy", Locale("id", "ID"))
+                .format(Date(sessionStartTime))
+        } else {
+            ""
+        }
+
+        if (sessionActive && running && sessionDate == today) {
+            val totalDuration = selectedMinutes * 60 * 1000L
+            val liveRemaining = (endTime - SystemClock.elapsedRealtime())
+                .coerceIn(0L, totalDuration)
+            val liveStudied = (totalDuration - liveRemaining).coerceAtLeast(0L)
+            total += (liveStudied - savedCurrentSession).coerceAtLeast(0L)
+        }
+
+        return total
+    }
+
+    private fun updateDailyTargetDisplay() {
+        val progressView = dailyTargetProgress ?: return
+        val infoView = dailyTargetInfo ?: return
+        val percentView = dailyTargetPercent ?: return
+
+        val studied = getTodayStudiedMillis()
+        val targetMillis = dailyTargetMinutes * 60 * 1000L
+        val percent = ((studied * 100L) / targetMillis).toInt()
+        val barValue = ((studied * 1000L) / targetMillis)
+            .coerceIn(0L, 1000L)
+            .toInt()
+
+        progressView.progress = barValue
+        percentView.text = if (percent >= 100) {
+            "Target tercapai! (${percent}%)"
+        } else {
+            "$percent% tercapai"
+        }
+        infoView.text = "${formatDuration(studied)} / $dailyTargetMinutes menit"
+    }
+
+    private fun showDailyTargetDialog() {
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText(dailyTargetMinutes.toString())
+            selectAll()
+        }
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 8, 24, 0)
+            addView(input)
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Target belajar harian")
+            .setMessage("Masukkan target dalam menit (15–1440).")
+            .setView(container)
+            .setNegativeButton("BATAL", null)
+            .setPositiveButton("SIMPAN") { _, _ ->
+                val value = input.text.toString().toIntOrNull()
+                if (value == null || value !in 15..1440) {
+                    Toast.makeText(
+                        this,
+                        "Masukkan angka 15 sampai 1440.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    dailyTargetMinutes = value
+                    prefs.edit()
+                        .putInt("daily_target_minutes", value)
+                        .apply()
+                    updateDailyTargetDisplay()
+                    if (currentPage == 0) showPage(0)
+                }
+            }
+            .show()
+    }
+
+    // =====================================
+    // STUDY REMINDER
+    // =====================================
+
+    private fun createStudyNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = android.app.NotificationChannel(
+                StudyReminderReceiver.CHANNEL_ID,
+                "Pengingat Belajar",
+                android.app.NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Notifikasi jadwal belajar FOCUSGUARD"
+            }
+
+            getSystemService(android.app.NotificationManager::class.java)
+                .createNotificationChannel(channel)
+        }
+    }
+
+    private fun showReminderTimePicker() {
+        val hour = prefs.getInt("study_reminder_hour", 14)
+        val minute = prefs.getInt("study_reminder_minute", 0)
+
+        TimePickerDialog(
+            this,
+            { _, selectedHour, selectedMinute ->
+                prefs.edit()
+                    .putInt("study_reminder_hour", selectedHour)
+                    .putInt("study_reminder_minute", selectedMinute)
+                    .apply()
+
+                if (prefs.getBoolean("study_reminder_enabled", false)) {
+                    StudyReminderScheduler.schedule(
+                        this,
+                        selectedHour,
+                        selectedMinute
+                    )
+                }
+
+                showPage(0)
+                Toast.makeText(
+                    this,
+                    "Jadwal pengingat disimpan.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            },
+            hour,
+            minute,
+            true
+        ).show()
+    }
+
+    private fun toggleStudyReminder() {
+        val enabled = prefs.getBoolean("study_reminder_enabled", false)
+
+        if (enabled) {
+            StudyReminderScheduler.cancel(this)
+            prefs.edit().putBoolean("study_reminder_enabled", false).apply()
+            showPage(0)
+            Toast.makeText(this, "Pengingat dimatikan.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        if (
+            Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                301
+            )
+            return
+        }
+
+        val hour = prefs.getInt("study_reminder_hour", 14)
+        val minute = prefs.getInt("study_reminder_minute", 0)
+        prefs.edit().putBoolean("study_reminder_enabled", true).apply()
+        StudyReminderScheduler.schedule(this, hour, minute)
+        showPage(0)
+        Toast.makeText(this, "Pengingat belajar diaktifkan.", Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+
+        if (requestCode == 301) {
+            if (
+                grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            ) {
+                val hour = prefs.getInt("study_reminder_hour", 14)
+                val minute = prefs.getInt("study_reminder_minute", 0)
+                prefs.edit().putBoolean("study_reminder_enabled", true).apply()
+                StudyReminderScheduler.schedule(this, hour, minute)
+                showPage(0)
+                Toast.makeText(this, "Pengingat belajar diaktifkan.", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(
+                    this,
+                    "Izin notifikasi diperlukan untuk pengingat.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    // =====================================
     // TIMER STORAGE
     // =====================================
 
@@ -1830,6 +2125,8 @@ private fun showNavigation() {
             minutes,
             seconds
         )
+
+        updateDailyTargetDisplay()
     }
 
     private fun updateInterruptions() {
