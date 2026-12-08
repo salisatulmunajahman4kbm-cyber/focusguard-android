@@ -1699,7 +1699,6 @@ private fun toggleStudyReminder() {
         notificationPermissionLauncher.launch(
     Manifest.permission.POST_NOTIFICATIONS
 )
-        )
         return
     }
 
@@ -2239,7 +2238,18 @@ private fun activateStudyReminder() {
     // =====================================
     // DESTROY
     // =====================================
-
+private val notificationPermissionLauncher =
+    registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            activateStudyReminder()
+        } else {
+            Toast.makeText(
+                this,
+                "Izin notifikasi diperlukan untuk pengingat.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
     override fun onDestroy() {
         activityPaused = false
 
@@ -2257,15 +2267,4 @@ private fun activateStudyReminder() {
         super.onDestroy()
     }
 }
-private val notificationPermissionLauncher =
-    registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
-            activateStudyReminder()
-        } else {
-            Toast.makeText(
-                this,
-                "Izin notifikasi diperlukan untuk pengingat.",
-                Toast.LENGTH_LONG
-            ).show()
-        }
-    }
+
