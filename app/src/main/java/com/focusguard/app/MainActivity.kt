@@ -2,6 +2,7 @@
 package com.focusguard.app
 
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 import android.app.AlertDialog
 import android.app.TimePickerDialog
@@ -38,6 +39,19 @@ class MainActivity : ComponentActivity() {
     // =====================================
 
     private val handler = Handler(Looper.getMainLooper())
+
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                enableStudyReminder()
+            } else {
+                Toast.makeText(
+                    this,
+                    "Izin notifikasi diperlukan untuk pengingat.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
 
     private var activityPaused = false
     private var interruptionHandled = false
@@ -1674,47 +1688,20 @@ private fun showNavigation() {
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            requestPermissions(
-                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                301
-            )
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             return
         }
 
+        enableStudyReminder()
+    }
+
+    private fun enableStudyReminder() {
         val hour = prefs.getInt("study_reminder_hour", 14)
         val minute = prefs.getInt("study_reminder_minute", 0)
         prefs.edit().putBoolean("study_reminder_enabled", true).apply()
         StudyReminderScheduler.schedule(this, hour, minute)
         showPage(0)
         Toast.makeText(this, "Pengingat belajar diaktifkan.", Toast.LENGTH_SHORT).show()
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-
-        if (requestCode == 301) {
-            if (
-                grantResults.isNotEmpty() &&
-                grantResults[0] == PackageManager.PERMISSION_GRANTED
-            ) {
-                val hour = prefs.getInt("study_reminder_hour", 14)
-                val minute = prefs.getInt("study_reminder_minute", 0)
-                prefs.edit().putBoolean("study_reminder_enabled", true).apply()
-                StudyReminderScheduler.schedule(this, hour, minute)
-                showPage(0)
-                Toast.makeText(this, "Pengingat belajar diaktifkan.", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(
-                    this,
-                    "Izin notifikasi diperlukan untuk pengingat.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }
     }
 
     // =====================================
