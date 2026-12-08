@@ -1672,28 +1672,60 @@ private fun showNavigation() {
         ).show()
     }
 
-    private fun toggleStudyReminder() {
-        val enabled = prefs.getBoolean("study_reminder_enabled", false)
+    
+private fun toggleStudyReminder() {
+    val enabled = prefs.getBoolean("study_reminder_enabled", false)
 
-        if (enabled) {
-            StudyReminderScheduler.cancel(this)
-            prefs.edit().putBoolean("study_reminder_enabled", false).apply()
-            showPage(0)
-            Toast.makeText(this, "Pengingat dimatikan.", Toast.LENGTH_SHORT).show()
-            return
-        }
+    if (enabled) {
+        StudyReminderScheduler.cancel(this)
+        prefs.edit()
+            .putBoolean("study_reminder_enabled", false)
+            .apply()
 
-        if (
-            Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            return
-        }
-
-        enableStudyReminder()
+        showPage(0)
+        Toast.makeText(
+            this,
+            "Pengingat dimatikan.",
+            Toast.LENGTH_SHORT
+        ).show()
+        return
     }
+
+    if (
+        Build.VERSION.SDK_INT >= 33 &&
+        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+        PackageManager.PERMISSION_GRANTED
+    ) {
+        requestPermissions(
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            301
+        )
+        return
+    }
+
+    activateStudyReminder()
+}
+
+private fun activateStudyReminder() {
+    createStudyNotificationChannel()
+
+    val hour = prefs.getInt("study_reminder_hour", 14)
+    val minute = prefs.getInt("study_reminder_minute", 0)
+
+    prefs.edit()
+        .putBoolean("study_reminder_enabled", true)
+        .apply()
+
+    StudyReminderScheduler.schedule(this, hour, minute)
+
+    showPage(0)
+
+    Toast.makeText(
+        this,
+        "Pengingat aktif pukul %02d:%02d".format(hour, minute),
+        Toast.LENGTH_LONG
+    ).show()
+}
 
     private fun enableStudyReminder() {
         val hour = prefs.getInt("study_reminder_hour", 14)
