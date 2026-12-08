@@ -1697,9 +1697,9 @@ private fun toggleStudyReminder() {
         checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
         PackageManager.PERMISSION_GRANTED
     ) {
-        requestPermissions(
-            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-            301
+        notificationPermissionLauncher.launch(
+    Manifest.permission.POST_NOTIFICATIONS
+)
         )
         return
     }
@@ -2258,3 +2258,15 @@ private fun activateStudyReminder() {
         super.onDestroy()
     }
 }
+private val notificationPermissionLauncher =
+    registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            activateStudyReminder()
+        } else {
+            Toast.makeText(
+                this,
+                "Izin notifikasi diperlukan untuk pengingat.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
