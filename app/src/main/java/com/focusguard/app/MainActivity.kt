@@ -1250,6 +1250,140 @@ setPadding(2, 0, 2, 0)
 
         content.addView(about)
     }
+    
+private fun showStudySchedule() {
+    val day = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
+    val today = SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date())
+
+    val dayName = when (day) {
+        Calendar.MONDAY -> "Senin"
+        Calendar.TUESDAY -> "Selasa"
+        Calendar.WEDNESDAY -> "Rabu"
+        Calendar.THURSDAY -> "Kamis"
+        Calendar.FRIDAY -> "Jumat"
+        Calendar.SATURDAY -> "Sabtu"
+        else -> "Minggu"
+    }
+
+    val subjects = when (day) {
+        Calendar.MONDAY -> listOf(
+            "PJOK", "Fisika", "PPKN", "SKI"
+        )
+        Calendar.TUESDAY -> listOf(
+            "Matematika", "Kimia", "Biologi", "QH"
+        )
+        Calendar.WEDNESDAY -> listOf(
+            "Bahasa Arab", "Fikih", "DQQ", "Bahasa Indonesia"
+        )
+        Calendar.THURSDAY -> listOf(
+            "Sejarah", "PKWU", "Bahasa Jawa",
+            "Matematika", "Kimia"
+        )
+        Calendar.FRIDAY -> listOf(
+            "Bahasa Inggris", "Matematika", "Riset"
+        )
+        Calendar.SATURDAY -> listOf(
+            "Biologi", "AA", "Kimia", "Fisika"
+        )
+        else -> listOf(
+            "Review OSN Ekonomi",
+            "Latihan soal OSN",
+            "Evaluasi kesalahan OSN",
+            "Persiapan ulangan",
+            "Latihan soal sekolah",
+            "Review materi sekolah",
+            "Evaluasi dan rencana minggu depan"
+        )
+    }
+
+    content.addView(
+        makeText("Jadwal Belajar", 25f, true)
+    )
+
+    content.addView(
+        makeText(dayName, 17f, true, themeAccent)
+    )
+
+    val scheduleCard = card()
+    val progressText = makeText(
+        "",
+        14f,
+        true,
+        themeAccent
+    )
+
+    scheduleCard.addView(progressText)
+
+    val keys = subjects.indices.map {
+        "schedule_done_${today}_$it"
+    }
+
+    fun updateProgress() {
+        val done = keys.count {
+            prefs.getBoolean(it, false)
+        }
+
+        progressText.text =
+            "$done/${subjects.size} tugas selesai"
+    }
+
+    subjects.forEachIndexed { index, subject ->
+
+        val taskLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 12, 0, 12)
+        }
+
+        val checkBox = CheckBox(this).apply {
+            text = subject
+            textSize = 15f
+            setTextColor(textColor)
+            isChecked = prefs.getBoolean(keys[index], false)
+
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit()
+                    .putBoolean(keys[index], checked)
+                    .apply()
+
+                updateProgress()
+            }
+        }
+
+        taskLayout.addView(checkBox)
+
+        val startButton = makeButton("MULAI BELAJAR") {
+            if (sessionActive || running) {
+                Toast.makeText(
+                    this,
+                    "Selesaikan atau reset sesi aktif terlebih dahulu.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                studySubject = subject
+                selectedMinutes = 25
+                remaining = 25 * 60 * 1000L
+                saveTimer()
+                showPage(1)
+            }
+        }
+
+        taskLayout.addView(startButton)
+        scheduleCard.addView(taskLayout)
+    }
+
+    updateProgress()
+
+    content.addView(scheduleCard)
+
+    content.addView(
+        makeText(
+            "Setiap tugas bisa dimulai dengan sesi 25 menit. Centang tugas setelah selesai.",
+            13f,
+            false
+        )
+    )
+}
+
 
     // =====================================
     // NAVIGATION
