@@ -1410,7 +1410,7 @@ val names = arrayOf(
     "Stats",
     "Riwayat",
     "jadwal",
-    "set"
+    "sett"
 )
 
     names.forEachIndexed { index, name ->
