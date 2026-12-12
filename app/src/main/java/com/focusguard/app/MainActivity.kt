@@ -1409,8 +1409,8 @@ val names = arrayOf(
     "Apps",
     "Stats",
     "Riwayat",
-    "Set",
-    "Jadwal"
+    "jadwal",
+    "set"
 )
 
     names.forEachIndexed { index, name ->
