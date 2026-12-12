@@ -338,15 +338,15 @@ class MainActivity : ComponentActivity() {
                 1f
             )
         )
-
-        when (page) {
-            0 -> showHome()
-            1 -> showTimer()
-            2 -> showAppControl()
-            3 -> showStatistics()
-            4 -> showHistory()
-            5 -> showSettings()
-        }
+when (page) {
+    0 -> showHome()
+    1 -> showTimer()
+    2 -> showAppControl()
+    3 -> showStatistics()
+    4 -> showHistory()
+    5 -> showStudySchedule()
+    6 -> showSettings()
+}
 
         showNavigation()
     }
