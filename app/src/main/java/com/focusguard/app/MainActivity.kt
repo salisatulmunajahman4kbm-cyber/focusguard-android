@@ -1268,15 +1268,16 @@ private fun showNavigation() {
         }
     }
 
-    val icons = arrayOf("⌂", "◷", "▣", "▤", "▤", "⚙")
-    val names = arrayOf(
-        "Home",
-        "Timer",
-        "Apps",
-        "Stats",
-        "Riwayat",
-        "Set"
-    )
+val icons = arrayOf("⌂", "◷", "▣", "▤", "▤", "⚙", "▦")
+val names = arrayOf(
+    "Home",
+    "Timer",
+    "Apps",
+    "Stats",
+    "Riwayat",
+    "Set",
+    "Jadwal"
+)
 
     names.forEachIndexed { index, name ->
         val button = TextView(this)
